@@ -1,0 +1,368 @@
+import os
+import requests
+from typing import Dict, Any, List, Optional
+
+BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000")
+
+def handle_response(res: requests.Response):
+    if res.status_code >= 400:
+        try:
+            err = res.json()
+            detail = err.get("detail") or err.get("error") or res.text
+        except:
+            detail = res.text
+        return False, detail
+    try:
+        return True, res.json()
+    except:
+        return True, res.content
+
+# --- Auth ---
+def login(username: str, password: str):
+    url = f"{BASE_URL}/api/auth/login"
+    try:
+        res = requests.post(url, json={"username": username, "password": password}, timeout=10)
+        return handle_response(res)
+    except Exception as e:
+        return False, f"Không thể kết nối đến Backend ({e})"
+
+# --- Topics ---
+def get_topics(teacher_id=None, student_id=None, semester_id=None, status=None, department=None):
+    url = f"{BASE_URL}/api/topics"
+    params = {}
+    if teacher_id: params["teacherId"] = teacher_id
+    if student_id: params["studentId"] = student_id
+    if semester_id: params["semesterId"] = semester_id
+    if status: params["status"] = status
+    if department: params["department"] = department
+    try:
+        res = requests.get(url, params=params, timeout=10)
+        ok, data = handle_response(res)
+        return data if ok else []
+    except:
+        return []
+
+def create_topic(payload: Dict[str, Any]):
+    url = f"{BASE_URL}/api/topics"
+    try:
+        res = requests.post(url, json=payload, timeout=10)
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+def update_topic(topic_id: str, payload: Dict[str, Any]):
+    url = f"{BASE_URL}/api/topics/{topic_id}"
+    try:
+        res = requests.patch(url, json=payload, timeout=10)
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+def delete_topic(topic_id: str):
+    url = f"{BASE_URL}/api/topics/{topic_id}"
+    try:
+        res = requests.delete(url, timeout=10)
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+def register_topic(topic_id: str, student_id: str):
+    url = f"{BASE_URL}/api/topics/{topic_id}/register"
+    try:
+        res = requests.post(url, json={"studentId": student_id}, timeout=10)
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+def unregister_topic(topic_id: str, student_id: str):
+    url = f"{BASE_URL}/api/topics/{topic_id}/register"
+    try:
+        res = requests.delete(url, params={"studentId": student_id}, timeout=10)
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+# --- Reports & Documents ---
+def get_reports(topic_id=None, student_id=None, teacher_id=None):
+    url = f"{BASE_URL}/api/reports"
+    params = {}
+    if topic_id: params["topicId"] = topic_id
+    if student_id: params["studentId"] = student_id
+    if teacher_id: params["teacherId"] = teacher_id
+    try:
+        res = requests.get(url, params=params, timeout=10)
+        ok, data = handle_response(res)
+        return data if ok else []
+    except:
+        return []
+
+def upload_report(topic_id: str, student_id: str, file_name: str, file_type: str, file_content_base64: str):
+    url = f"{BASE_URL}/api/topics/{topic_id}/reports/upload"
+    payload = {
+        "studentId": student_id,
+        "fileName": file_name,
+        "fileType": file_type,
+        "fileContent": file_content_base64
+    }
+    try:
+        res = requests.post(url, json=payload, timeout=30)
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+def patch_report(report_id: int, grade: Optional[float] = None, comments: Optional[str] = None):
+    url = f"{BASE_URL}/api/reports/{report_id}"
+    payload = {}
+    if grade is not None: payload["grade"] = grade
+    if comments is not None: payload["comments"] = comments
+    try:
+        res = requests.patch(url, json=payload, timeout=10)
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+def get_report_statistics():
+    url = f"{BASE_URL}/api/reports/statistics"
+    try:
+        res = requests.get(url, timeout=10)
+        ok, data = handle_response(res)
+        return data if ok else {}
+    except:
+        return {}
+
+def export_reports_excel_bytes(teacher_id=None, semester=None) -> bytes:
+    url = f"{BASE_URL}/api/reports/export-excel"
+    params = {}
+    if teacher_id: params["teacherId"] = teacher_id
+    if semester: params["semester"] = semester
+    try:
+        res = requests.get(url, params=params, timeout=15)
+        return res.content if res.status_code == 200 else b""
+    except:
+        return b""
+
+# --- AI & Turnitin ---
+def check_turnitin(text: str = None, title: str = None, description: str = None, file_content_base64: str = None, current_topic_id: str = None):
+    url = f"{BASE_URL}/api/check-turnitin"
+    payload = {
+        "text": text,
+        "title": title,
+        "description": description,
+        "fileContent": file_content_base64,
+        "currentTopicId": current_topic_id
+    }
+    try:
+        res = requests.post(url, json=payload, timeout=20)
+        ok, data = handle_response(res)
+        return data if ok else {"similarityScore": 0.0, "highestMatch": None}
+    except:
+        return {"similarityScore": 0.0, "highestMatch": None}
+
+def ask_rag_assistant(query: str, topic_id: Optional[str] = None):
+    url = f"{BASE_URL}/api/rag/ask"
+    try:
+        res = requests.post(url, json={"query": query, "topicId": topic_id}, timeout=20)
+        ok, data = handle_response(res)
+        return data if ok else {"answer": "Không thể kết nối đến trợ lý AI."}
+    except Exception as e:
+        return {"answer": f"Lỗi AI: {e}"}
+
+# --- Proposals ---
+def get_proposals(student_id=None, teacher_id=None, status=None):
+    url = f"{BASE_URL}/api/proposals"
+    params = {}
+    if student_id: params["studentId"] = student_id
+    if teacher_id: params["teacherId"] = teacher_id
+    if status: params["status"] = status
+    try:
+        res = requests.get(url, params=params, timeout=10)
+        ok, data = handle_response(res)
+        return data if ok else []
+    except:
+        return []
+
+def create_proposal(payload: Dict[str, Any]):
+    url = f"{BASE_URL}/api/proposals"
+    try:
+        res = requests.post(url, json=payload, timeout=10)
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+def update_proposal_status(proposal_id: str, new_status: str):
+    url = f"{BASE_URL}/api/proposals/{proposal_id}"
+    try:
+        res = requests.patch(url, json={"status": new_status}, timeout=10)
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+# --- Grades ---
+def get_grades(student_id=None, topic_id=None, semester=None):
+    url = f"{BASE_URL}/api/grades"
+    params = {}
+    if student_id: params["studentId"] = student_id
+    if topic_id: params["topicId"] = topic_id
+    if semester: params["semester"] = semester
+    try:
+        res = requests.get(url, params=params, timeout=10)
+        ok, data = handle_response(res)
+        return data if ok else []
+    except:
+        return []
+
+def save_grade(payload: Dict[str, Any]):
+    url = f"{BASE_URL}/api/grades"
+    try:
+        res = requests.post(url, json=payload, timeout=10)
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+# --- Users ---
+def get_users(role=None):
+    url = f"{BASE_URL}/api/users"
+    params = {"role": role} if role else {}
+    try:
+        res = requests.get(url, params=params, timeout=10)
+        ok, data = handle_response(res)
+        return data if ok else []
+    except:
+        return []
+
+def create_user(payload: Dict[str, Any]):
+    url = f"{BASE_URL}/api/users"
+    try:
+        res = requests.post(url, json=payload, timeout=10)
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+def update_user(user_id: str, payload: Dict[str, Any]):
+    url = f"{BASE_URL}/api/users/{user_id}"
+    try:
+        res = requests.put(url, json=payload, timeout=10)
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+def reset_password(user_id: str, new_password: str = "123"):
+    url = f"{BASE_URL}/api/users/{user_id}/reset_password"
+    try:
+        res = requests.post(url, json={"newPassword": new_password}, timeout=10)
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+def delete_user(user_id: str):
+    url = f"{BASE_URL}/api/users/{user_id}"
+    try:
+        res = requests.delete(url, timeout=10)
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+# --- Academic ---
+def get_semesters():
+    try:
+        res = requests.get(f"{BASE_URL}/api/semesters", timeout=10)
+        ok, data = handle_response(res)
+        return data if ok else []
+    except: return []
+
+def create_semester(payload):
+    try:
+        res = requests.post(f"{BASE_URL}/api/semesters", json=payload, timeout=10)
+        return handle_response(res)
+    except Exception as e: return False, str(e)
+
+def delete_semester(sem_id):
+    try:
+        res = requests.delete(f"{BASE_URL}/api/semesters/{sem_id}", timeout=10)
+        return handle_response(res)
+    except Exception as e: return False, str(e)
+
+def get_majors():
+    try:
+        res = requests.get(f"{BASE_URL}/api/majors", timeout=10)
+        ok, data = handle_response(res)
+        return data if ok else []
+    except: return []
+
+def create_major(payload):
+    try:
+        res = requests.post(f"{BASE_URL}/api/majors", json=payload, timeout=10)
+        return handle_response(res)
+    except Exception as e: return False, str(e)
+
+def delete_major(major_id):
+    try:
+        res = requests.delete(f"{BASE_URL}/api/majors/{major_id}", timeout=10)
+        return handle_response(res)
+    except Exception as e: return False, str(e)
+
+def get_classes():
+    try:
+        res = requests.get(f"{BASE_URL}/api/classes", timeout=10)
+        ok, data = handle_response(res)
+        return data if ok else []
+    except: return []
+
+def create_class(payload):
+    try:
+        res = requests.post(f"{BASE_URL}/api/classes", json=payload, timeout=10)
+        return handle_response(res)
+    except Exception as e: return False, str(e)
+
+def delete_class(class_id):
+    try:
+        res = requests.delete(f"{BASE_URL}/api/classes/{class_id}", timeout=10)
+        return handle_response(res)
+    except Exception as e: return False, str(e)
+
+def get_faculties():
+    try:
+        res = requests.get(f"{BASE_URL}/api/faculties", timeout=10)
+        ok, data = handle_response(res)
+        return data if ok else []
+    except: return []
+
+def create_faculty(payload):
+    try:
+        res = requests.post(f"{BASE_URL}/api/faculties", json=payload, timeout=10)
+        return handle_response(res)
+    except Exception as e: return False, str(e)
+
+def delete_faculty(faculty_id):
+    try:
+        res = requests.delete(f"{BASE_URL}/api/faculties/{faculty_id}", timeout=10)
+        return handle_response(res)
+    except Exception as e: return False, str(e)
+
+# --- System Config ---
+def get_system_config():
+    try:
+        res = requests.get(f"{BASE_URL}/api/system_config", timeout=10)
+        ok, data = handle_response(res)
+        return data[0] if (ok and data and isinstance(data, list)) else (data if ok else {})
+    except: return {}
+
+def update_system_config(cfg_id, payload):
+    try:
+        res = requests.put(f"{BASE_URL}/api/system_config/{cfg_id}", json=payload, timeout=10)
+        return handle_response(res)
+    except Exception as e: return False, str(e)
+
+# --- Notifications ---
+def get_notifications(user_id):
+    try:
+        res = requests.get(f"{BASE_URL}/api/notifications", params={"userId": user_id}, timeout=10)
+        ok, data = handle_response(res)
+        return data if ok else []
+    except: return []
+
+def mark_notification_read(notif_id):
+    try:
+        res = requests.patch(f"{BASE_URL}/api/notifications/{notif_id}/read", timeout=10)
+        return handle_response(res)
+    except Exception as e: return False, str(e)
