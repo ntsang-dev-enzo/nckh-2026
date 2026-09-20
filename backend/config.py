@@ -26,7 +26,7 @@ MYSQL_DATABASE = os.getenv("MYSQL_DATABASE", "nckh")
 MYSQL_PASSWORD = os.getenv("MYSQL_PASSWORD", "mysql")
 
 # Database mode: 'auto', 'mysql', 'postgres', 'sqlite'
-DB_TYPE = os.getenv("DB_TYPE", "auto")
+DB_TYPE = os.getenv("DB_TYPE", "mysql")
 
 # Fallback SQLite path if external DBs are offline
 SQLITE_DB_PATH = BASE_DIR / "tttn_local.db"
