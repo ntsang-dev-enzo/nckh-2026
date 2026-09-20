@@ -3,10 +3,12 @@ from typing import Optional, List, Any
 from fastapi import APIRouter, HTTPException, Query, Response, UploadFile, File, Form
 from pydantic import BaseModel
 from backend.database import db
-from backend.services.doc_parser import extract_text_from_upload
+from backend.services.doc_parser import extract_text_from_upload, decode_base64_content
 from backend.services.turnitin_service import check_turnitin_against_corpus
 from backend.services.rag_service import rag_service
 from backend.services.excel_service import build_grade_report_excel
+from backend.services.ai_summary_service import generate_report_summary
+import urllib.parse
 
 router = APIRouter(tags=["Reports"])
 
@@ -66,6 +68,11 @@ def get_reports(
         item["topicTitle"] = item.get("topic_title")
         item["studentName"] = item.get("student_name")
         item["teacherName"] = item.get("teacher_name")
+        # Security: AI summary is strictly confidential to the supervisor/teacher
+        if studentId and not teacherId:
+            item["summary"] = ""
+        else:
+            item["summary"] = item.get("summary") or ""
         item["createdAt"] = str(item.get("created_at") or "")[:19]
         results.append(item)
     return results
@@ -73,27 +80,30 @@ def get_reports(
 @router.post("/api/topics/{topic_id}/reports/upload")
 def upload_report_json(topic_id: str, payload: ReportUploadBody):
     student_id = payload.student_id or payload.studentId
-    file_name = payload.file_name or payload.fileName or "report.pdf"
-    file_type = payload.file_type or payload.fileType or "application/pdf"
+    file_name = payload.file_name or payload.fileName or "report.docx"
+    file_type = payload.file_type or payload.fileType or "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     raw_content = payload.file_content or payload.fileContent or ""
 
     if not student_id:
         raise HTTPException(status_code=400, detail="Thiếu studentId")
 
-    # 1. Extract text using PyMuPDF / pdfplumber / python-docx
+    # 1. Extract text using python-docx / PyMuPDF / pdfplumber
     extracted_text = extract_text_from_upload(file_name, raw_content)
 
-    # 2. Check Turnitin similarity against existing topics & reports
+    # 2. Automatically generate 10-20 line executive AI summary
+    ai_summary = generate_report_summary(extracted_text, file_name)
+
+    # 3. Check Turnitin similarity against existing topics & reports
     corpus = db.fetch_all("SELECT id, title, description, file_content FROM topics WHERE id != %s", (topic_id,))
     turnitin_result = check_turnitin_against_corpus(extracted_text, corpus)
     sim_score = turnitin_result.get("similarity_score", 0.0)
 
-    # 3. Index into Qdrant via LangChain RAG service
+    # 4. Insert into topic_reports with extracted_text and summary
     report_id = db.execute_returning_id("""
-        INSERT INTO topic_reports (topic_id, student_id, file_name, file_type, file_content, extracted_text, status, attachments)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        INSERT INTO topic_reports (topic_id, student_id, file_name, file_type, file_content, extracted_text, summary, status, attachments)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
     """, (
-        topic_id, student_id, file_name, file_type, raw_content, extracted_text,
+        topic_id, student_id, file_name, file_type, raw_content, extracted_text, ai_summary,
         payload.status or "uploaded", json.dumps(payload.attachments or [])
     ))
 
@@ -111,8 +121,65 @@ def upload_report_json(topic_id: str, payload: ReportUploadBody):
         "message": "Nộp báo cáo thành công",
         "reportId": report_id,
         "extractedTextLength": len(extracted_text),
+        "summary": ai_summary,
         "similarityScore": sim_score,
         "turnitin": turnitin_result
+    }
+
+@router.get("/api/reports/{report_id}/download")
+def download_report_file(report_id: int):
+    """Allows teachers and students to download the original uploaded document (.docx / .pdf)."""
+    report = db.fetch_one("SELECT * FROM topic_reports WHERE id = %s", (report_id,))
+    if not report:
+        raise HTTPException(status_code=404, detail="Không tìm thấy báo cáo")
+
+    file_name = report.get("file_name") or f"report_{report_id}.docx"
+    file_content = report.get("file_content") or ""
+    
+    file_bytes = decode_base64_content(file_content)
+    if not file_bytes:
+        # If raw text or plain string was stored
+        file_bytes = file_content.encode("utf-8")
+
+    # Determine media type
+    if file_name.lower().endswith(".docx"):
+        media_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    elif file_name.lower().endswith(".doc"):
+        media_type = "application/msword"
+    elif file_name.lower().endswith(".pdf"):
+        media_type = "application/pdf"
+    elif file_name.lower().endswith(".odt"):
+        media_type = "application/vnd.oasis.opendocument.text"
+    else:
+        media_type = report.get("file_type") or "application/octet-stream"
+
+    encoded_filename = urllib.parse.quote(file_name)
+    headers = {
+        "Content-Disposition": f"attachment; filename*=UTF-8''{encoded_filename}"
+    }
+    return Response(content=file_bytes, media_type=media_type, headers=headers)
+
+@router.post("/api/reports/{report_id}/summarize")
+def re_summarize_report(report_id: int):
+    """Regenerates or updates the AI summary for an existing report."""
+    report = db.fetch_one("SELECT * FROM topic_reports WHERE id = %s", (report_id,))
+    if not report:
+        raise HTTPException(status_code=404, detail="Không tìm thấy báo cáo")
+
+    extracted_text = report.get("extracted_text") or ""
+    file_name = report.get("file_name") or "report.docx"
+    
+    if not extracted_text:
+        file_content = report.get("file_content") or ""
+        extracted_text = extract_text_from_upload(file_name, file_content)
+
+    new_summary = generate_report_summary(extracted_text, file_name)
+    db.execute("UPDATE topic_reports SET summary = %s, updated_at = NOW() WHERE id = %s", (new_summary, report_id))
+
+    return {
+        "message": "Tạo lại tóm tắt báo cáo thành công",
+        "reportId": report_id,
+        "summary": new_summary
     }
 
 @router.patch("/api/reports/{report_id}")

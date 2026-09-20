@@ -175,6 +175,7 @@ CREATE TABLE IF NOT EXISTS topic_reports (
     file_type VARCHAR(100),
     file_content LONGTEXT,
     extracted_text LONGTEXT,
+    summary LONGTEXT,
     grade DECIMAL(5,2),
     comments TEXT,
     status VARCHAR(50) DEFAULT 'uploaded',

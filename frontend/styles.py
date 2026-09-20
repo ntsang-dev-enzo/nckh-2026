@@ -3,143 +3,565 @@ import streamlit as st
 def apply_custom_styles():
     st.markdown("""
         <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700;800&display=swap');
 
-        html, body, [class*="css"] {
-            font-family: 'Inter', sans-serif;
+        /* -------------------------------------------------------------
+           1. Global Reset & Modern Typography
+           ------------------------------------------------------------- */
+        html, body, [class*="css"], .stApp {
+            font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+            color: #0f172a;
+            background-color: #f8fafc;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            text-rendering: optimizeLegibility;
         }
 
-        /* Top Banner */
+        /* Subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 7px;
+            height: 7px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* -------------------------------------------------------------
+           2. Top Header Banner (Modern Enterprise Gradient)
+           ------------------------------------------------------------- */
         .app-header {
-            background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%);
-            padding: 1.5rem 2rem;
-            border-radius: 12px;
-            color: white;
-            margin-bottom: 2rem;
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            background: linear-gradient(135deg, #090d16 0%, #0f172a 35%, #1e3a8a 80%, #2563eb 100%);
+            padding: 1.75rem 2.25rem;
+            border-radius: 14px;
+            color: #ffffff;
+            margin-bottom: 1.75rem;
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.18), 0 8px 10px -6px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.15);
             display: flex;
             align-items: center;
             justify-content: space-between;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            position: relative;
+            overflow: hidden;
         }
 
         .app-header h1 {
-            color: white !important;
-            font-size: 1.8rem;
-            font-weight: 700;
+            color: #ffffff !important;
+            font-size: 1.85rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
             margin: 0;
             padding: 0;
+            line-height: 1.25;
         }
 
         .app-header p {
-            color: #dbeafe;
-            margin: 0.3rem 0 0 0;
-            font-size: 0.95rem;
+            color: #cbd5e1;
+            margin: 0.4rem 0 0 0;
+            font-size: 0.94rem;
+            line-height: 1.55;
+            font-weight: 400;
         }
 
-        /* Stat cards */
-        .stat-card {
-            background: #ffffff;
-            border-radius: 10px;
-            padding: 1.2rem;
-            border: 1px solid #e2e8f0;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-            transition: transform 0.2s, box-shadow 0.2s;
-            text-align: center;
+        /* -------------------------------------------------------------
+           3. Brand & Monogram Navigation Primitives
+           ------------------------------------------------------------- */
+        .portal-brand {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            margin-bottom: 1.25rem;
+            padding-bottom: 0.85rem;
+            border-bottom: 1px solid #e2e8f0;
         }
-        .stat-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+
+        .brand-monogram {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 2.6rem;
+            height: 2.6rem;
+            border-radius: 9px;
+            background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 1.15rem;
+            letter-spacing: -0.05em;
+            box-shadow: 0 2px 8px rgba(30, 58, 138, 0.25);
         }
-        .stat-val {
-            font-size: 2rem;
-            font-weight: 700;
-            color: #1e3a8a;
-            margin: 0.2rem 0;
+
+        .brand-title {
+            font-weight: 800;
+            font-size: 1.12rem;
+            color: #0f172a;
+            line-height: 1.2;
+            letter-spacing: -0.02em;
         }
-        .stat-lbl {
-            font-size: 0.85rem;
+
+        .brand-subtitle {
+            font-size: 0.74rem;
             color: #64748b;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.06em;
             font-weight: 600;
+            margin-top: 2px;
         }
 
-        /* Badge styles */
-        .badge-green {
-            background-color: #dcfce7;
-            color: #15803d;
-            padding: 0.25rem 0.6rem;
-            border-radius: 9999px;
-            font-size: 0.75rem;
-            font-weight: 600;
-            display: inline-block;
-        }
-        .badge-amber {
-            background-color: #fef3c7;
-            color: #b45309;
-            padding: 0.25rem 0.6rem;
-            border-radius: 9999px;
-            font-size: 0.75rem;
-            font-weight: 600;
-            display: inline-block;
-        }
-        .badge-red {
-            background-color: #fee2e2;
-            color: #b91c1c;
-            padding: 0.25rem 0.6rem;
-            border-radius: 9999px;
-            font-size: 0.75rem;
-            font-weight: 600;
-            display: inline-block;
-        }
-        .badge-blue {
-            background-color: #dbeafe;
-            color: #1d4ed8;
-            padding: 0.25rem 0.6rem;
-            border-radius: 9999px;
-            font-size: 0.75rem;
-            font-weight: 600;
-            display: inline-block;
+        /* -------------------------------------------------------------
+           4. Sidebar Chrome
+           ------------------------------------------------------------- */
+        [data-testid="stSidebar"] {
+            background-color: #ffffff !important;
+            border-right: 1px solid #e2e8f0;
         }
 
-        /* Card Container */
+        [data-testid="stSidebar"] [data-testid="stVerticalBlockBorderWrapper"] > div {
+            background: #f8fafc !important;
+            border: 1px solid #e2e8f0 !important;
+            border-radius: 10px !important;
+            padding: 1.1rem !important;
+            box-shadow: none !important;
+        }
+
+        /* -------------------------------------------------------------
+           5. Modern Cards & Containers
+           ------------------------------------------------------------- */
+        div[data-testid="stVerticalBlockBorderWrapper"] > div {
+            background: #ffffff !important;
+            border: 1px solid #e2e8f0 !important;
+            border-radius: 12px !important;
+            padding: 1.35rem 1.6rem !important;
+            margin-bottom: 0.85rem;
+            box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.02);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+        }
+
+        div[data-testid="stVerticalBlockBorderWrapper"] > div:hover {
+            border-color: #cbd5e1 !important;
+            box-shadow: 0 4px 14px -2px rgba(15, 23, 42, 0.07);
+        }
+
         .content-card {
             background: #ffffff;
             border: 1px solid #e2e8f0;
             border-radius: 12px;
-            padding: 1.5rem;
+            padding: 1.4rem 1.6rem;
             margin-bottom: 1rem;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+            transition: all 0.2s ease;
         }
 
-        /* Table header polish */
-        thead tr th {
-            background-color: #f8fafc !important;
+        .content-card:hover {
+            border-color: #cbd5e1;
+            box-shadow: 0 6px 16px -2px rgba(15, 23, 42, 0.08);
+            transform: translateY(-1px);
+        }
+
+        /* -------------------------------------------------------------
+           6. AI Executive Summary Box
+           ------------------------------------------------------------- */
+        .ai-summary-box {
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-left: 4px solid #2563eb;
+            border-radius: 10px;
+            padding: 1.35rem 1.6rem;
+            margin: 1.1rem 0;
+            box-shadow: 0 2px 8px -1px rgba(15, 23, 42, 0.04);
+            position: relative;
+        }
+
+        .ai-summary-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 0.95rem;
+            padding-bottom: 0.7rem;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .ai-summary-title {
+            font-size: 0.98rem;
+            font-weight: 750;
+            color: #1e3a8a;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        .ai-summary-badge {
+            background: #eff6ff;
+            color: #1d4ed8;
+            font-size: 0.76rem;
+            font-weight: 650;
+            padding: 0.25rem 0.65rem;
+            border-radius: 5px;
+            letter-spacing: 0.02em;
+            border: 1px solid #bfdbfe;
+        }
+
+        .ai-summary-body {
+            font-size: 0.93rem;
+            line-height: 1.72;
+            color: #1e293b;
+            white-space: pre-wrap;
+            font-family: inherit;
+        }
+
+        /* -------------------------------------------------------------
+           7. Clean Modern Tabs
+           ------------------------------------------------------------- */
+        div[data-baseweb="tab-list"] {
+            gap: 6px;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 2px;
+            margin-bottom: 1.4rem;
+        }
+
+        button[data-baseweb="tab"] {
+            font-family: inherit !important;
+            font-weight: 600 !important;
+            font-size: 0.92rem !important;
+            color: #64748b !important;
+            padding: 0.65rem 1.15rem !important;
+            border-radius: 8px 8px 0 0 !important;
+            background: transparent !important;
+            border: none !important;
+            transition: all 0.16s ease !important;
+        }
+
+        button[data-baseweb="tab"]:hover {
+            color: #0f172a !important;
+            background: #f1f5f9 !important;
+        }
+
+        button[data-baseweb="tab"][aria-selected="true"] {
+            color: #1d4ed8 !important;
+            font-weight: 700 !important;
+            background: #eff6ff !important;
+            border-bottom: 2px solid #2563eb !important;
+        }
+
+        div[data-baseweb="tab-highlight"] {
+            background-color: #2563eb !important;
+            height: 2.5px !important;
+            border-radius: 2px !important;
+        }
+
+        /* -------------------------------------------------------------
+           8. Buttons & Interactive Controls
+           ------------------------------------------------------------- */
+        .stButton button, .stDownloadButton button {
+            border-radius: 8px !important;
+            font-weight: 600 !important;
+            font-size: 0.88rem !important;
+            padding: 0.55rem 1.15rem !important;
+            transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1) !important;
+            border: 1px solid transparent;
+        }
+
+        /* Primary Button */
+        button[kind="primary"], button[kind="primaryFormSubmit"] {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+            border-color: #1d4ed8 !important;
+            color: #ffffff !important;
+            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25) !important;
+        }
+
+        button[kind="primary"]:hover, button[kind="primaryFormSubmit"]:hover {
+            background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%) !important;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35) !important;
+            transform: translateY(-1px);
+        }
+
+        button[kind="primary"]:active, button[kind="primaryFormSubmit"]:active {
+            transform: translateY(0);
+        }
+
+        /* Secondary Button */
+        button[kind="secondary"], button[kind="secondaryFormSubmit"], .stDownloadButton button {
+            background: #ffffff !important;
+            border-color: #cbd5e1 !important;
+            color: #1e293b !important;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+        }
+
+        button[kind="secondary"]:hover, button[kind="secondaryFormSubmit"]:hover, .stDownloadButton button:hover {
+            background: #f8fafc !important;
+            border-color: #94a3b8 !important;
+            color: #0f172a !important;
+            transform: translateY(-1px);
+            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.06) !important;
+        }
+
+        button:focus-visible {
+            outline: 2px solid #2563eb !important;
+            outline-offset: 2px !important;
+        }
+
+        /* -------------------------------------------------------------
+           9. Form Inputs, Selectboxes & Textareas
+           ------------------------------------------------------------- */
+        div[data-baseweb="input"], div[data-baseweb="textarea"], div[data-baseweb="select"] {
+            border-radius: 8px !important;
+            border-color: #cbd5e1 !important;
+            background: #ffffff !important;
+            transition: all 0.15s ease !important;
+        }
+
+        input, textarea {
+            color: #0f172a !important;
+            font-size: 0.92rem !important;
+        }
+
+        div[data-baseweb="input"]:focus-within, div[data-baseweb="textarea"]:focus-within {
+            border-color: #2563eb !important;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
+        }
+
+        div[data-testid="stWidgetLabel"] p {
+            font-size: 0.86rem !important;
             font-weight: 600 !important;
             color: #334155 !important;
+            margin-bottom: 0.25rem !important;
         }
 
-        /* Button tweaks */
-        .stButton button {
-            border-radius: 8px;
-            font-weight: 500;
-            transition: all 0.2s;
+        div[data-testid="stForm"] {
+            background: #ffffff !important;
+            border: 1px solid #e2e8f0 !important;
+            border-radius: 12px !important;
+            padding: 1.5rem !important;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03) !important;
         }
 
-        /* Chat bubbles */
-        .chat-ai {
-            background-color: #f0fdf4;
-            border-left: 4px solid #22c55e;
+        /* -------------------------------------------------------------
+           10. KPI Metric Tiles
+           ------------------------------------------------------------- */
+        div[data-testid="stMetric"] {
+            background: #ffffff !important;
+            border: 1px solid #e2e8f0 !important;
+            border-radius: 10px !important;
+            padding: 1.1rem 1.3rem !important;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
+            transition: all 0.2s ease !important;
+        }
+
+        div[data-testid="stMetric"]:hover {
+            border-color: #cbd5e1 !important;
+            box-shadow: 0 4px 10px rgba(15, 23, 42, 0.05) !important;
+            transform: translateY(-1px);
+        }
+
+        div[data-testid="stMetricLabel"] p {
+            font-size: 0.78rem !important;
+            font-weight: 650 !important;
+            color: #64748b !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.04em !important;
+        }
+
+        div[data-testid="stMetricValue"] div {
+            font-size: 1.85rem !important;
+            font-weight: 800 !important;
+            color: #0f172a !important;
+            letter-spacing: -0.03em !important;
+        }
+
+        .stat-card {
+            background: #ffffff;
+            border-radius: 10px;
+            padding: 1.25rem 1rem;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+            text-align: center;
+            transition: all 0.2s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 14px -2px rgba(0,0,0,0.08);
+            border-color: #cbd5e1;
+        }
+
+        .stat-val {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #1e3a8a;
+            margin: 0.2rem 0;
+            line-height: 1.2;
+            letter-spacing: -0.02em;
+        }
+
+        .stat-lbl {
+            font-size: 0.78rem;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 650;
+        }
+
+        /* -------------------------------------------------------------
+           11. Status Badges & Pills
+           ------------------------------------------------------------- */
+        .badge-green {
+            background-color: #dcfce7;
+            color: #15803d;
+            padding: 0.28rem 0.7rem;
+            border-radius: 6px;
+            font-size: 0.76rem;
+            font-weight: 650;
+            display: inline-block;
+            border: 1px solid #bbf7d0;
+            letter-spacing: 0.02em;
+        }
+
+        .badge-amber {
+            background-color: #fef3c7;
+            color: #b45309;
+            padding: 0.28rem 0.7rem;
+            border-radius: 6px;
+            font-size: 0.76rem;
+            font-weight: 650;
+            display: inline-block;
+            border: 1px solid #fde68a;
+            letter-spacing: 0.02em;
+        }
+
+        .badge-red {
+            background-color: #fee2e2;
+            color: #b91c1c;
+            padding: 0.28rem 0.7rem;
+            border-radius: 6px;
+            font-size: 0.76rem;
+            font-weight: 650;
+            display: inline-block;
+            border: 1px solid #fecaca;
+            letter-spacing: 0.02em;
+        }
+
+        .badge-blue {
+            background-color: #eff6ff;
+            color: #1d4ed8;
+            padding: 0.28rem 0.7rem;
+            border-radius: 6px;
+            font-size: 0.76rem;
+            font-weight: 650;
+            display: inline-block;
+            border: 1px solid #bfdbfe;
+            letter-spacing: 0.02em;
+        }
+
+        .badge-slate {
+            background-color: #f1f5f9;
+            color: #475569;
+            padding: 0.28rem 0.7rem;
+            border-radius: 6px;
+            font-size: 0.76rem;
+            font-weight: 650;
+            display: inline-block;
+            border: 1px solid #e2e8f0;
+            letter-spacing: 0.02em;
+        }
+
+        /* -------------------------------------------------------------
+           12. Expanders
+           ------------------------------------------------------------- */
+        div[data-testid="stExpander"] {
+            border: 1px solid #e2e8f0 !important;
+            border-radius: 10px !important;
+            background: #ffffff !important;
+            margin-bottom: 0.6rem !important;
+            overflow: hidden;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02) !important;
+        }
+
+        div[data-testid="stExpander"] summary {
+            font-weight: 650 !important;
+            font-size: 0.91rem !important;
+            color: #1e293b !important;
+            padding: 0.75rem 1rem !important;
+            transition: background 0.15s ease !important;
+        }
+
+        div[data-testid="stExpander"] summary:hover {
+            background-color: #f8fafc !important;
+            color: #0f172a !important;
+        }
+
+        /* -------------------------------------------------------------
+           13. Modern File Uploader Dropzone
+           ------------------------------------------------------------- */
+        div[data-testid="stFileUploader"] {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
             padding: 1rem;
-            border-radius: 8px;
-            margin-bottom: 1rem;
         }
+
+        div[data-testid="stFileUploader"] section {
+            background: #f8fafc !important;
+            border: 1.5px dashed #cbd5e1 !important;
+            border-radius: 8px !important;
+            padding: 1.5rem !important;
+            transition: all 0.2s ease !important;
+        }
+
+        div[data-testid="stFileUploader"] section:hover {
+            border-color: #2563eb !important;
+            background: #eff6ff !important;
+        }
+
+        /* -------------------------------------------------------------
+           14. Alerts & Notifications
+           ------------------------------------------------------------- */
+        div[data-testid="stAlert"] {
+            border-radius: 8px !important;
+            font-size: 0.91rem !important;
+            padding: 0.9rem 1.1rem !important;
+            border: 1px solid rgba(0, 0, 0, 0.05) !important;
+        }
+
+        /* -------------------------------------------------------------
+           15. Clean Chat Bubbles (Academic Style)
+           ------------------------------------------------------------- */
+        .chat-ai {
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-left: 4px solid #059669;
+            padding: 1.1rem 1.35rem;
+            border-radius: 10px;
+            margin-bottom: 1.1rem;
+            font-size: 0.92rem;
+            line-height: 1.68;
+            color: #1e293b;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+        }
+
         .chat-user {
             background-color: #eff6ff;
-            border-left: 4px solid #3b82f6;
-            padding: 1rem;
-            border-radius: 8px;
-            margin-bottom: 1rem;
+            border: 1px solid #dbeafe;
+            border-left: 4px solid #2563eb;
+            padding: 1.1rem 1.35rem;
+            border-radius: 10px;
+            margin-bottom: 1.1rem;
+            font-size: 0.92rem;
+            line-height: 1.68;
+            color: #1e293b;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+        }
+
+        /* -------------------------------------------------------------
+           16. DataFrames & Tables
+           ------------------------------------------------------------- */
+        div[data-testid="stDataFrame"] {
+            border: 1px solid #e2e8f0 !important;
+            border-radius: 10px !important;
+            overflow: hidden !important;
         }
         </style>
     """, unsafe_allow_html=True)

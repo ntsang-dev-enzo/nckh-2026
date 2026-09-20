@@ -174,6 +174,25 @@ def export_reports_excel_bytes(teacher_id=None, semester=None) -> bytes:
     except:
         return b""
 
+def download_report_bytes(report_id: int) -> bytes:
+    """Downloads the original report file (.docx / .pdf) as raw bytes."""
+    url = f"{BASE_URL}/api/reports/{report_id}/download"
+    try:
+        res = requests.get(url, timeout=20)
+        return res.content if res.status_code == 200 else b""
+    except:
+        return b""
+
+def summarize_report(report_id: int):
+    """Triggers AI to regenerate the 10-20 line executive summary for a report."""
+    url = f"{BASE_URL}/api/reports/{report_id}/summarize"
+    try:
+        res = requests.post(url, timeout=25)
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+
 # --- AI & Turnitin ---
 def check_turnitin(text: str = None, title: str = None, description: str = None, file_content_base64: str = None, current_topic_id: str = None):
     url = f"{BASE_URL}/api/check-turnitin"

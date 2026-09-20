@@ -90,10 +90,47 @@ class DatabaseManager:
             )
             self.engine_type = "mysql"
             print(f"[Database] Successfully connected to MySQL at {config.MYSQL_HOST}:{config.MYSQL_PORT}/{config.MYSQL_DATABASE}!")
+            self._ensure_mysql_tables()
             return True
         except Exception as e:
             # MySQL unavailable
             return False
+
+    def _ensure_mysql_tables(self):
+        try:
+            with self.mysql_conn.cursor() as cur:
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS topic_reports (
+                        id INT AUTO_INCREMENT PRIMARY KEY,
+                        topic_id VARCHAR(50) NOT NULL,
+                        student_id VARCHAR(50),
+                        file_name VARCHAR(255),
+                        file_type VARCHAR(100),
+                        file_content LONGTEXT,
+                        extracted_text LONGTEXT,
+                        summary LONGTEXT,
+                        grade DECIMAL(5,2),
+                        comments TEXT,
+                        status VARCHAR(50) DEFAULT 'uploaded',
+                        attachments JSON,
+                        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                        FOREIGN KEY (topic_id) REFERENCES topics(id) ON DELETE CASCADE,
+                        FOREIGN KEY (student_id) REFERENCES users(id) ON DELETE CASCADE
+                    );
+                """)
+                cur.execute("""
+                    SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+                    WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'topic_reports' AND COLUMN_NAME = 'summary';
+                """, (config.MYSQL_DATABASE,))
+                if not cur.fetchone():
+                    try:
+                        cur.execute("ALTER TABLE topic_reports ADD COLUMN summary LONGTEXT AFTER extracted_text;")
+                        print("[Database] Added summary column to topic_reports in MySQL.")
+                    except Exception as ex:
+                        print(f"[Database] MySQL alter summary note: {ex}")
+        except Exception as err:
+            print(f"[Database] MySQL ensure tables note: {err}")
 
     def _ensure_pg_tables(self):
         conn = self.pg_pool.getconn()
@@ -128,6 +165,7 @@ class DatabaseManager:
                 cur.execute("ALTER TABLE grades ADD COLUMN IF NOT EXISTS comments TEXT;")
                 cur.execute("ALTER TABLE grades ADD COLUMN IF NOT EXISTS advisor_comment TEXT;")
                 cur.execute("ALTER TABLE grades ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW();")
+                cur.execute("ALTER TABLE topic_reports ADD COLUMN IF NOT EXISTS summary TEXT;")
                 cur.execute("""
                     CREATE TABLE IF NOT EXISTS topic_reports (
                         id SERIAL PRIMARY KEY,
@@ -137,6 +175,7 @@ class DatabaseManager:
                         file_type VARCHAR(100),
                         file_content TEXT,
                         extracted_text TEXT,
+                        summary TEXT,
                         grade NUMERIC(5,2),
                         comments TEXT,
                         status VARCHAR(50) DEFAULT 'uploaded',
@@ -181,6 +220,7 @@ class DatabaseManager:
                     file_type VARCHAR(100),
                     file_content TEXT,
                     extracted_text TEXT,
+                    summary TEXT,
                     grade NUMERIC,
                     comments TEXT,
                     status VARCHAR(50) DEFAULT 'uploaded',
@@ -189,6 +229,13 @@ class DatabaseManager:
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """)
+            # Migration check for existing SQLite databases
+            cols = [r[1] for r in cur.execute("PRAGMA table_info(topic_reports)").fetchall()]
+            if "summary" not in cols:
+                try:
+                    cur.execute("ALTER TABLE topic_reports ADD COLUMN summary TEXT")
+                except Exception:
+                    pass
             self.sqlite_conn.commit()
 
     def _apply_sql_to_sqlite(self):
@@ -238,6 +285,7 @@ class DatabaseManager:
                 file_type VARCHAR(100),
                 file_content TEXT,
                 extracted_text TEXT,
+                summary TEXT,
                 grade NUMERIC,
                 comments TEXT,
                 status VARCHAR(50) DEFAULT 'uploaded',
@@ -246,6 +294,12 @@ class DatabaseManager:
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
         """)
+        cols = [r[1] for r in cur.execute("PRAGMA table_info(topic_reports)").fetchall()]
+        if "summary" not in cols:
+            try:
+                cur.execute("ALTER TABLE topic_reports ADD COLUMN summary TEXT")
+            except Exception:
+                pass
         self.sqlite_conn.commit()
         print("[Database] SQLite is ready with tables and initial seed data!")
 

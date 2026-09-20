@@ -61,7 +61,7 @@ class StudentSimilarityUITests(unittest.TestCase):
         self.api["create_proposal"].assert_not_called()
         self.assertTrue(any("89%" in item.value for item in self.at.caption))
         self.assertTrue(any("không phải kết luận đạo văn" in item.value for item in self.at.caption))
-        self.click("📨 Gửi đề xuất tới Giảng viên")
+        self.click("Gửi đề xuất tới Giảng viên")
         self.api["create_proposal"].assert_called_once_with({
             "studentId": "s", "teacherId": "t", "topicTitle": "Điểm danh sinh viên bằng AI",
             "description": "Sử dụng camera nhận diện khuôn mặt để điểm danh sinh viên.", "type": "Luận văn",
@@ -69,7 +69,7 @@ class StudentSimilarityUITests(unittest.TestCase):
 
     def test_submit_without_check_remains_available(self):
         self.fill()
-        self.click("📨 Gửi đề xuất tới Giảng viên")
+        self.click("Gửi đề xuất tới Giảng viên")
         self.api["find_similar_topics"].assert_not_called()
         self.api["create_proposal"].assert_called_once()
 
@@ -86,7 +86,7 @@ class StudentSimilarityUITests(unittest.TestCase):
         self.api["find_similar_topics"].return_value = (False, "Chức năng tạm thời chưa sẵn sàng.")
         self.click("Kiểm tra đề tài tương tự")
         self.assertIn("chưa sẵn sàng", self.at.warning[0].value)
-        self.click("📨 Gửi đề xuất tới Giảng viên")
+        self.click("Gửi đề xuất tới Giảng viên")
         self.api["create_proposal"].assert_called_once()
 
     def test_empty_database_and_no_matches_have_distinct_messages(self):
@@ -110,7 +110,7 @@ class StudentSimilarityUITests(unittest.TestCase):
         self.fill()
         self.click("Kiểm tra đề tài tương tự")
         self.api["find_similar_topics"].assert_called_once()
-        self.click("📨 Gửi đề xuất tới Giảng viên")
+        self.click("Gửi đề xuất tới Giảng viên")
         self.api["create_proposal"].assert_not_called()
         self.assertTrue(self.at.error)
 

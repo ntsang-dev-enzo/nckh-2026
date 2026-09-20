@@ -42,13 +42,20 @@ class TopicSimilarityTests(unittest.TestCase):
             cls.routes = importlib.import_module("backend.routers.topics")
             cls.proposals = importlib.import_module("backend.routers.proposals")
         cls.db = cls.database_module.db
-        cls.db.sqlite_conn.close()
-        cls.addClassCleanup(lambda: cls.db.sqlite_conn.close())
+        if getattr(cls.db, "sqlite_conn", None):
+            cls.db.sqlite_conn.close()
+        cls.addClassCleanup(lambda: getattr(cls.db, "sqlite_conn", None) and cls.db.sqlite_conn.close())
 
     def setUp(self):
+        self.orig_engine = self.db.engine_type
+        self.db.engine_type = "sqlite"
         self.db.sqlite_conn = sqlite3.connect(":memory:", check_same_thread=False)
         self.db.sqlite_conn.row_factory = sqlite3.Row
-        self.addCleanup(self.db.sqlite_conn.close)
+        def _restore():
+            if getattr(self.db, "sqlite_conn", None):
+                self.db.sqlite_conn.close()
+            self.db.engine_type = self.orig_engine
+        self.addCleanup(_restore)
         self.db.sqlite_conn.executescript("""
             CREATE TABLE topics (
                 id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT,

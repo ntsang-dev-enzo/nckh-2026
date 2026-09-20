@@ -59,7 +59,7 @@ def extract_text_from_pdf(file_bytes_or_path: Union[bytes, str, Path]) -> str:
     return text
 
 def extract_text_from_docx(file_bytes_or_path: Union[bytes, str, Path]) -> str:
-    """Extracts text from Word .docx file using python-docx."""
+    """Extracts structured text from Word .docx file using python-docx."""
     try:
         if isinstance(file_bytes_or_path, bytes):
             stream = io.BytesIO(file_bytes_or_path)
@@ -67,21 +67,87 @@ def extract_text_from_docx(file_bytes_or_path: Union[bytes, str, Path]) -> str:
         else:
             doc = docx.Document(str(file_bytes_or_path))
         
-        paragraphs = [p.text for p in doc.paragraphs if p.text.strip()]
-        # Also extract table text
+        extracted_sections = []
+        for p in doc.paragraphs:
+            txt = p.text.strip()
+            if not txt:
+                continue
+            # Preserve headings for clearer AI structural understanding
+            style_name = (p.style.name or "").lower() if p.style else ""
+            if "heading" in style_name or "title" in style_name:
+                extracted_sections.append(f"\n## {txt}\n")
+            else:
+                extracted_sections.append(txt)
+        
+        # Also extract table text row by row
         for table in doc.tables:
+            table_lines = []
             for row in table.rows:
+                row_cells = []
                 for cell in row.cells:
-                    if cell.text.strip():
-                        paragraphs.append(cell.text.strip())
-        return "\n".join(paragraphs).strip()
+                    c_txt = cell.text.strip()
+                    if c_txt and c_txt not in row_cells:
+                        row_cells.append(c_txt)
+                if row_cells:
+                    table_lines.append(" | ".join(row_cells))
+            if table_lines:
+                extracted_sections.append("\n" + "\n".join(table_lines) + "\n")
+
+        return "\n".join(extracted_sections).strip()
     except Exception as e:
         print(f"[DocParser] python-docx extraction warning: {e}")
         return ""
 
+
+def extract_text_from_odt(file_bytes_or_path: Union[bytes, str, Path]) -> str:
+    """Extracts structured text from LibreOffice Writer .odt file using native zip & XML parser."""
+    import zipfile
+    import xml.etree.ElementTree as ET
+    try:
+        if isinstance(file_bytes_or_path, bytes):
+            stream = io.BytesIO(file_bytes_or_path)
+        else:
+            stream = open(file_bytes_or_path, "rb")
+
+        with zipfile.ZipFile(stream) as z:
+            if "content.xml" not in z.namelist():
+                return ""
+            xml_bytes = z.read("content.xml")
+
+        root = ET.fromstring(xml_bytes)
+        lines = []
+        for elem in root.iter():
+            tag = elem.tag
+            if tag.endswith("}h"):
+                txt = "".join(elem.itertext()).strip()
+                if txt:
+                    lines.append(f"\n## {txt}\n")
+            elif tag.endswith("}p"):
+                txt = "".join(elem.itertext()).strip()
+                if txt and not any(txt in l for l in lines[-1:]):
+                    lines.append(txt)
+            elif tag.endswith("}table-row"):
+                cells = []
+                for c in elem.iter():
+                    if c.tag.endswith("}table-cell"):
+                        c_txt = "".join(c.itertext()).strip()
+                        if c_txt and c_txt not in cells:
+                            cells.append(c_txt)
+                if cells:
+                    lines.append(" | ".join(cells))
+
+        if not isinstance(file_bytes_or_path, bytes):
+            stream.close()
+
+        return "\n".join(lines).strip()
+    except Exception as e:
+        print(f"[DocParser] LibreOffice ODT extraction warning: {e}")
+        return ""
+
+
 def extract_text_from_upload(file_name: str, raw_content: Union[bytes, str]) -> str:
     """
-    Universal text extractor handling PDF, Word (.docx), TXT, MD, CSV,
+    Universal text extractor handling PDF, Word (.docx), LibreOffice (.odt), TXT, MD, CSV,
     accepting either bytes or base64 string.
     """
     ext = Path(file_name).suffix.lower().lstrip(".")
@@ -102,6 +168,8 @@ def extract_text_from_upload(file_name: str, raw_content: Union[bytes, str]) -> 
         return extract_text_from_pdf(file_bytes)
     elif ext in ["docx", "doc"]:
         return extract_text_from_docx(file_bytes)
+    elif ext in ["odt", "fodt", "ott"]:
+        return extract_text_from_odt(file_bytes)
     elif ext in ["txt", "md", "csv", "json", "log", "sql"]:
         try:
             return file_bytes.decode("utf-8", errors="ignore").strip()

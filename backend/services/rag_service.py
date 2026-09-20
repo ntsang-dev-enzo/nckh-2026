@@ -200,7 +200,7 @@ class RAGService:
         synthesis = (
             f"Dựa trên tài liệu đề cương và báo cáo được lập chỉ mục trong Qdrant:\n\n"
             f"{relevant_chunks[0]['text']}\n\n"
-            f"📌 **Độ liên quan cao nhất**: {round(relevant_chunks[0]['score'] * 100, 1)}%"
+            f"**Độ liên quan cao nhất**: {round(relevant_chunks[0]['score'] * 100, 1)}%"
         )
         return {"answer": synthesis, "sources": relevant_chunks}
 
