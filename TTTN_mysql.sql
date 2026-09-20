@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS topics (
     title TEXT NOT NULL,
     description TEXT,
     teacher_id VARCHAR(50),
+    topic_embedding LONGTEXT NULL,
     status VARCHAR(20) DEFAULT 'approved',
     semester_id VARCHAR(50),
     semester VARCHAR(100),

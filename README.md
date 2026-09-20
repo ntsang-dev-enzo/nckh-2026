@@ -1,5 +1,8 @@
 # HỆ THỐNG QUẢN LÝ ĐỀ TÀI TỐT NGHIỆP (TTTN)
 
+Chức năng Sinh viên mới: [Kiểm tra đề tài tương tự bằng text embedding local](docs/TOPIC_SIMILARITY.md)
+— hướng dẫn cấu hình, migration, API và kiểm thử.
+
 Hệ thống được thiết lập và đồng bộ hóa toàn diện dựa trên nền tảng **Python**:
 - **Backend (BE)**: Python với **FastAPI** và **Uvicorn**
 - **Frontend (FR)**: **Streamlit** (hỗ trợ phân quyền Sinh viên, Giảng viên, Quản trị viên)

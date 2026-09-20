@@ -1,11 +1,33 @@
 import json
 import uuid
+import logging
 from typing import Optional, List, Any, Dict
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 from backend.database import db
+from backend.repositories.topic_repository import TopicRepository
+from backend.schemas.topic_similarity import TopicSimilarityRequest, TopicSimilarityResponse
+from backend.services.topic_embedding_service import EmbeddingUnavailableError, topic_embedding_service
+from backend.services.topic_similarity_service import TopicSimilarityService
 
 router = APIRouter(prefix="/api/topics", tags=["Topics"])
+logger = logging.getLogger(__name__)
+topic_similarity_service = TopicSimilarityService(TopicRepository(db), topic_embedding_service)
+
+
+@router.post("/similar", response_model=TopicSimilarityResponse)
+def find_similar_topics(payload: TopicSimilarityRequest):
+    try:
+        return topic_similarity_service.find_similar(payload.title, payload.description)
+    except EmbeddingUnavailableError as exc:
+        logger.exception("Topic embedding failed")
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Topic similarity lookup failed")
+        raise HTTPException(
+            status_code=503,
+            detail="Chưa thể kiểm tra đề tài tương tự lúc này. Vui lòng thử lại sau; bạn vẫn có thể gửi đề xuất.",
+        ) from exc
 
 class TopicCreate(BaseModel):
     id: Optional[str] = None
@@ -52,6 +74,7 @@ class RegisterRequest(BaseModel):
 
 def format_topic_row(topic: dict) -> dict:
     t = dict(topic)
+    t.pop("topic_embedding", None)  # Internal cache must not inflate existing topic responses.
     t_id = str(t["id"])
     
     # Parse tasks JSON if string

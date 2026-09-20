@@ -1,4 +1,5 @@
 @echo off
+cd /d "%~dp0"
 title TTTN - Khoi dong he thong (FastAPI + Streamlit)
 echo ===================================================
 echo   Dang khoi dong he thong TTTN:

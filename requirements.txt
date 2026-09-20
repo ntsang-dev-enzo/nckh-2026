@@ -18,3 +18,5 @@ langchain-community>=0.3.0
 langchain-core>=0.3.0
 requests>=2.32.0
 python-dotenv>=1.0.1
+sentence-transformers>=5.1,<6
+numpy>=1.26,<3

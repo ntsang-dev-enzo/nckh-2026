@@ -1,8 +1,13 @@
 @echo off
+cd /d "%~dp0"
 title Frontend - Streamlit TTTN
 echo ===================================================
 echo   Khoi dong Frontend Streamlit tren Port 8501
 echo   Truy cap: http://localhost:8501
 echo ===================================================
-python -m streamlit run frontend/app.py --server.port 8501
+if exist ".venv\Scripts\python.exe" (
+    ".venv\Scripts\python.exe" -B -m streamlit run frontend/app.py --server.port 8501
+) else (
+    python -B -m streamlit run frontend/app.py --server.port 8501
+)
 pause

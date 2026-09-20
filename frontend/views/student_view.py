@@ -188,12 +188,40 @@ def render_student_view(user: dict):
             p_teacher = st.selectbox("Chọn Giảng viên hướng dẫn mong muốn:", list(teacher_dict.keys()) if teacher_dict else ["Không có giảng viên"])
             p_title = st.text_input("Tên đề tài đề xuất:", placeholder="Nhập tên đề tài của bạn...")
             p_desc = st.text_area("Mô tả mục tiêu, bài toán và công nghệ dự kiến:", placeholder="Trình bày chi tiết...")
+            check_similar = st.form_submit_button("Kiểm tra đề tài tương tự")
+            if check_similar:
+                if not p_title.strip() or not p_desc.strip():
+                    st.warning("Vui lòng nhập tên và mô tả đề tài để kiểm tra.")
+                else:
+                    with st.spinner("Đang so sánh nội dung với các đề tài hiện có..."):
+                        similar_ok, similar_result = api_client.find_similar_topics(p_title, p_desc)
+                    if not similar_ok:
+                        st.warning(similar_result)
+                    else:
+                        st.markdown("#### Đề tài có nội dung tương tự")
+                        st.caption(
+                            "Mức độ tương đồng chỉ hỗ trợ tham khảo, không phải kết luận đạo văn "
+                            "hoặc điều kiện từ chối đề xuất. Bạn vẫn quyết định gửi đề xuất."
+                        )
+                        if similar_result["status"] == "empty_database":
+                            st.info("Hệ thống chưa có đề tài để đối chiếu.")
+                        elif not similar_result["results"]:
+                            st.info("Chưa tìm thấy đề tài vượt ngưỡng tương đồng trong dữ liệu hiện có.")
+                        for index, match in enumerate(similar_result["results"], 1):
+                            st.write(f"{index}. {match['title']}")
+                            st.caption(f"Mức độ tương đồng: {match['similarity_score']:.0%}")
+                            if match.get("description"):
+                                st.write(match["description"])
+                        st.caption(
+                            "Kết quả áp dụng cho nội dung tại lần bấm kiểm tra này. "
+                            "Nếu sửa tên hoặc mô tả, hãy bấm kiểm tra lại."
+                        )
             p_type = st.selectbox("Loại đề tài:", ["Luận văn", "Niên luận", "Đồ án chuyên ngành"])
             
             p_submit = st.form_submit_button("📨 Gửi đề xuất tới Giảng viên", type="primary")
 
             if p_submit:
-                if not p_title or not p_teacher:
+                if not p_title.strip() or p_teacher not in teacher_dict:
                     st.error("Vui lòng nhập đầy đủ tên đề tài và chọn giảng viên!")
                 else:
                     teacher_id = teacher_dict[p_teacher]

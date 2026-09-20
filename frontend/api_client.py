@@ -3,6 +3,7 @@ import requests
 from typing import Dict, Any, List, Optional
 
 BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000")
+TOPIC_SIMILARITY_TIMEOUT = float(os.getenv("TOPIC_SIMILARITY_TIMEOUT", "120"))
 
 def handle_response(res: requests.Response):
     if res.status_code >= 400:
@@ -27,6 +28,38 @@ def login(username: str, password: str):
         return False, f"Không thể kết nối đến Backend ({e})"
 
 # --- Topics ---
+def find_similar_topics(title: str, description: str):
+    """Keep failures distinct from a successful search with no matches."""
+    try:
+        res = requests.post(
+            f"{BASE_URL}/api/topics/similar",
+            json={"title": title, "description": description},
+            timeout=TOPIC_SIMILARITY_TIMEOUT,
+        )
+        ok, data = handle_response(res)
+        if not ok:
+            if res.status_code == 422 and isinstance(data, list):
+                messages = [str(item.get("msg", "Dữ liệu chưa hợp lệ.")).removeprefix("Value error, ")
+                            for item in data if isinstance(item, dict)]
+                return False, " ".join(messages) or "Vui lòng kiểm tra lại tên và mô tả đề tài."
+            if res.status_code == 503 and isinstance(data, str) and not data.lstrip().startswith("<"):
+                return False, data
+            return False, "Chưa thể kiểm tra đề tài tương tự. Vui lòng thử lại sau."
+        if (not isinstance(data, dict) or not isinstance(data.get("results"), list)
+                or data.get("status") not in {"ok", "empty_database", "no_matches"}):
+            return False, "Kết quả kiểm tra chưa hợp lệ. Vui lòng thử lại sau."
+        for match in data["results"]:
+            if (not isinstance(match, dict) or not isinstance(match.get("title"), str)
+                    or not isinstance(match.get("similarity_score"), (int, float))
+                    or not 0 <= match["similarity_score"] <= 1):
+                return False, "Kết quả kiểm tra chưa hợp lệ. Vui lòng thử lại sau."
+        return True, data
+    except requests.Timeout:
+        return False, "Kiểm tra đang mất nhiều thời gian hơn dự kiến. Vui lòng thử lại sau; bạn vẫn có thể gửi đề xuất."
+    except (requests.RequestException, ValueError):
+        return False, "Không thể kết nối đến chức năng kiểm tra tương đồng. Vui lòng thử lại sau."
+
+
 def get_topics(teacher_id=None, student_id=None, semester_id=None, status=None, department=None):
     url = f"{BASE_URL}/api/topics"
     params = {}

@@ -1,8 +1,10 @@
 from contextlib import asynccontextmanager
+import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.database import db
 from backend.services.rag_service import rag_service
+from backend.migrations.topic_embeddings import ensure_topic_embedding_column
 from backend.routers import (
     auth,
     users,
@@ -19,6 +21,11 @@ from backend.routers import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     print("[Backend] Initializing TTTN FastAPI server...")
+    try:
+        ensure_topic_embedding_column(db)
+    except Exception:
+        # A migration/permission failure disables only the new feature.
+        logging.getLogger(__name__).exception("Cannot prepare topics.topic_embedding")
     # Initialize DB connection check
     status = "PostgreSQL" if db.is_postgres else "SQLite (Fallback mode)"
     print(f"[Backend] Database Engine Active: {status}")
