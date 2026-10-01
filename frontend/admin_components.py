@@ -4,6 +4,7 @@ from html import escape
 from pathlib import Path
 
 import streamlit as st
+from frontend.auth_session import clear_login_session
 
 
 ROLE_LABELS = {"admin": "Quản trị viên", "teacher": "Giảng viên", "student": "Sinh viên"}
@@ -63,16 +64,6 @@ def render_admin_sidebar(user):
                 unsafe_allow_html=True,
             )
             st.divider()
-            with st.expander("Chuyển đổi giao diện demo", expanded=True):
-                new_role = st.selectbox(
-                    "Xem dưới góc nhìn:", ["student", "teacher", "admin"],
-                    index=2, key="role_switcher", format_func=lambda role: ROLE_LABELS[role],
-                )
-                if new_role != st.session_state.role:
-                    st.session_state.role = new_role
-                    st.rerun()
             if st.button("Đăng xuất", icon=":material/logout:", use_container_width=True, type="secondary"):
-                st.session_state.user = None
-                st.session_state.role = None
-                st.session_state.chat_history = []
+                clear_login_session()
                 st.rerun()

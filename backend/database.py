@@ -2,6 +2,7 @@ import os
 import re
 import json
 import sqlite3
+import threading
 import psycopg2
 from psycopg2 import pool
 from psycopg2.extras import RealDictCursor
@@ -16,6 +17,7 @@ from backend import config
 class DatabaseManager:
     def __init__(self):
         self.engine_type = "sqlite" # "postgres", "mysql", "sqlite"
+        self._lock = threading.Lock()
         self.pg_pool = None
         self.mysql_conn = None
         self.sqlite_conn = None
@@ -90,6 +92,11 @@ class DatabaseManager:
             )
             self.engine_type = "mysql"
             print(f"[Database] Successfully connected to MySQL at {config.MYSQL_HOST}:{config.MYSQL_PORT}/{config.MYSQL_DATABASE}!")
+            try:
+                with self.mysql_conn.cursor() as cur:
+                    cur.execute("SET SESSION max_allowed_packet = 67108864;")
+            except Exception:
+                pass
             self._ensure_mysql_tables()
             return True
         except Exception as e:
@@ -129,6 +136,16 @@ class DatabaseManager:
                         print("[Database] Added summary column to topic_reports in MySQL.")
                     except Exception as ex:
                         print(f"[Database] MySQL alter summary note: {ex}")
+                cur.execute("""
+                    SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+                    WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'topic_students' AND COLUMN_NAME = 'status';
+                """, (config.MYSQL_DATABASE,))
+                if not cur.fetchone():
+                    try:
+                        cur.execute("ALTER TABLE topic_students ADD COLUMN status VARCHAR(20) DEFAULT 'approved';")
+                        print("[Database] Added status column to topic_students in MySQL.")
+                    except Exception as ex:
+                        print(f"[Database] MySQL alter topic_students status note: {ex}")
         except Exception as err:
             print(f"[Database] MySQL ensure tables note: {err}")
 
@@ -150,6 +167,7 @@ class DatabaseManager:
                 cur.execute("ALTER TABLE topics ADD COLUMN IF NOT EXISTS semester VARCHAR(100);")
                 cur.execute("ALTER TABLE topics ADD COLUMN IF NOT EXISTS type VARCHAR(50);")
                 cur.execute("ALTER TABLE topics ADD COLUMN IF NOT EXISTS tasks JSONB DEFAULT '[]';")
+                cur.execute("ALTER TABLE topic_students ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'approved';")
                 cur.execute("ALTER TABLE topic_students ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW();")
                 cur.execute("""
                     CREATE TABLE IF NOT EXISTS notifications (
@@ -198,45 +216,56 @@ class DatabaseManager:
         if not db_exists or os.path.getsize(config.SQLITE_DB_PATH) == 0:
             print("[Database] Initializing tables and seed data from TTTN.sql into SQLite...")
             self._apply_sql_to_sqlite()
-        else:
-            cur = self.sqlite_conn.cursor()
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS notifications (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    user_id VARCHAR(50),
-                    title TEXT NOT NULL,
-                    message TEXT NOT NULL,
-                    type VARCHAR(50) DEFAULT 'info',
-                    is_read BOOLEAN DEFAULT 0,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                );
-            """)
-            cur.execute("""
-                CREATE TABLE IF NOT EXISTS topic_reports (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    topic_id VARCHAR(50),
-                    student_id VARCHAR(50),
-                    file_name VARCHAR(255),
-                    file_type VARCHAR(100),
-                    file_content TEXT,
-                    extracted_text TEXT,
-                    summary TEXT,
-                    grade NUMERIC,
-                    comments TEXT,
-                    status VARCHAR(50) DEFAULT 'uploaded',
-                    attachments TEXT DEFAULT '[]',
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                );
-            """)
-            # Migration check for existing SQLite databases
-            cols = [r[1] for r in cur.execute("PRAGMA table_info(topic_reports)").fetchall()]
-            if "summary" not in cols:
-                try:
-                    cur.execute("ALTER TABLE topic_reports ADD COLUMN summary TEXT")
-                except Exception:
-                    pass
-            self.sqlite_conn.commit()
+
+        cur = self.sqlite_conn.cursor()
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS notifications (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id VARCHAR(50),
+                title TEXT NOT NULL,
+                message TEXT NOT NULL,
+                type VARCHAR(50) DEFAULT 'info',
+                is_read BOOLEAN DEFAULT 0,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS topic_reports (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                topic_id VARCHAR(50),
+                student_id VARCHAR(50),
+                file_name VARCHAR(255),
+                file_type VARCHAR(100),
+                file_content TEXT,
+                extracted_text TEXT,
+                summary TEXT,
+                grade NUMERIC,
+                comments TEXT,
+                status VARCHAR(50) DEFAULT 'uploaded',
+                attachments TEXT DEFAULT '[]',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            );
+        """)
+        # Migration check for existing SQLite databases
+        cols = [r[1] for r in cur.execute("PRAGMA table_info(topic_reports)").fetchall()]
+        if "summary" not in cols:
+            try:
+                cur.execute("ALTER TABLE topic_reports ADD COLUMN summary TEXT")
+            except Exception:
+                pass
+        cols_ts = [r[1] for r in cur.execute("PRAGMA table_info(topic_students)").fetchall()]
+        if "status" not in cols_ts:
+            try:
+                cur.execute("ALTER TABLE topic_students ADD COLUMN status VARCHAR(20) DEFAULT 'approved'")
+            except Exception:
+                pass
+        if "created_at" not in cols_ts:
+            try:
+                cur.execute("ALTER TABLE topic_students ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
+            except Exception:
+                pass
+        self.sqlite_conn.commit()
 
     def _apply_sql_to_sqlite(self):
         if not config.SQL_SCHEMA_FILE.exists():
@@ -261,6 +290,8 @@ class DatabaseManager:
         try: cur.execute("ALTER TABLE users ADD COLUMN failed_attempts INT DEFAULT 0")
         except: pass
         try: cur.execute("ALTER TABLE users ADD COLUMN lockout_until TIMESTAMP")
+        except: pass
+        try: cur.execute("ALTER TABLE topic_students ADD COLUMN status VARCHAR(20) DEFAULT 'approved'")
         except: pass
         try: cur.execute("ALTER TABLE topic_students ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP")
         except: pass
@@ -303,14 +334,17 @@ class DatabaseManager:
         self.sqlite_conn.commit()
         print("[Database] SQLite is ready with tables and initial seed data!")
 
+    def _format_query_for_sqlite(self, query: str, params: tuple):
+        sqlite_query = query.replace("%s", "?")
+        sqlite_query = re.sub(r"\bILIKE\b", "LIKE", sqlite_query, flags=re.IGNORECASE)
+        sqlite_query = re.sub(r"\bNOW\(\)", "CURRENT_TIMESTAMP", sqlite_query, flags=re.IGNORECASE)
+        return sqlite_query, params
+
     def _format_query(self, query: str, params: tuple):
         if self.engine_type in ["postgres", "mysql"]:
             return query, params
         else:
-            sqlite_query = query.replace("%s", "?")
-            sqlite_query = re.sub(r"\bILIKE\b", "LIKE", sqlite_query, flags=re.IGNORECASE)
-            sqlite_query = re.sub(r"\bNOW\(\)", "CURRENT_TIMESTAMP", sqlite_query, flags=re.IGNORECASE)
-            return sqlite_query, params
+            return self._format_query_for_sqlite(query, params)
 
     def fetch_all(self, query: str, params: tuple = ()):
         formatted_query, formatted_params = self._format_query(query, params)
@@ -323,10 +357,17 @@ class DatabaseManager:
             finally:
                 self.pg_pool.putconn(conn)
         elif self.engine_type == "mysql":
-            self.mysql_conn.ping(reconnect=True)
-            with self.mysql_conn.cursor() as cur:
-                cur.execute(formatted_query, formatted_params)
-                return [dict(r) for r in cur.fetchall()]
+            with self._lock:
+                self._ensure_mysql_connection()
+                try:
+                    with self.mysql_conn.cursor() as cur:
+                        cur.execute(formatted_query, formatted_params)
+                        return [dict(r) for r in cur.fetchall()]
+                except (pymysql.OperationalError, pymysql.InternalError):
+                    self._try_mysql()
+                    with self.mysql_conn.cursor() as cur:
+                        cur.execute(formatted_query, formatted_params)
+                        return [dict(r) for r in cur.fetchall()]
         else:
             cur = self.sqlite_conn.cursor()
             cur.execute(formatted_query, formatted_params)
@@ -348,9 +389,15 @@ class DatabaseManager:
             finally:
                 self.pg_pool.putconn(conn)
         elif self.engine_type == "mysql":
-            self.mysql_conn.ping(reconnect=True)
-            with self.mysql_conn.cursor() as cur:
-                return cur.execute(formatted_query, formatted_params)
+            with self._lock:
+                self._ensure_mysql_connection()
+                try:
+                    with self.mysql_conn.cursor() as cur:
+                        return cur.execute(formatted_query, formatted_params)
+                except (pymysql.OperationalError, pymysql.InternalError):
+                    self._try_mysql()
+                    with self.mysql_conn.cursor() as cur:
+                        return cur.execute(formatted_query, formatted_params)
         else:
             cur = self.sqlite_conn.cursor()
             cur.execute(formatted_query, formatted_params)
@@ -372,16 +419,43 @@ class DatabaseManager:
             finally:
                 self.pg_pool.putconn(conn)
         elif self.engine_type == "mysql":
-            self.mysql_conn.ping(reconnect=True)
-            clean_query = re.sub(r"\s+RETURNING\s+.*$", "", formatted_query, flags=re.IGNORECASE)
-            with self.mysql_conn.cursor() as cur:
-                cur.execute(clean_query, formatted_params)
-                return cur.lastrowid
+            with self._lock:
+                self._ensure_mysql_connection()
+                clean_query = re.sub(r"\s+RETURNING\s+.*$", "", formatted_query, flags=re.IGNORECASE)
+                try:
+                    with self.mysql_conn.cursor() as cur:
+                        cur.execute(clean_query, formatted_params)
+                        return cur.lastrowid
+                except Exception:
+                    self._try_mysql()
+                    try:
+                        with self.mysql_conn.cursor() as cur:
+                            cur.execute(clean_query, formatted_params)
+                            return cur.lastrowid
+                    except Exception:
+                        if not self.sqlite_conn:
+                            self._init_sqlite()
+                        cur = self.sqlite_conn.cursor()
+                        sq_query, sq_params = self._format_query_for_sqlite(clean_query, formatted_params)
+                        cur.execute(sq_query, sq_params)
+                        self.sqlite_conn.commit()
+                        return cur.lastrowid
         else:
+            if not self.sqlite_conn:
+                self._init_sqlite()
             cur = self.sqlite_conn.cursor()
             clean_query = re.sub(r"\s+RETURNING\s+.*$", "", formatted_query, flags=re.IGNORECASE)
             cur.execute(clean_query, formatted_params)
             self.sqlite_conn.commit()
             return cur.lastrowid
+
+    def _ensure_mysql_connection(self):
+        try:
+            if not self.mysql_conn or not getattr(self.mysql_conn, "open", True):
+                self._try_mysql()
+            else:
+                self.mysql_conn.ping()
+        except Exception:
+            self._try_mysql()
 
 db = DatabaseManager()

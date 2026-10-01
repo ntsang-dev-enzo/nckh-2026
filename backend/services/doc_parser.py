@@ -36,7 +36,7 @@ def extract_text_from_pdf(file_bytes_or_path: Union[bytes, str, Path]) -> str:
         for page in doc:
             p_txt = page.get_text()
             if p_txt:
-                pages_text.append(p_txt)
+                pages_text.append(p_txt.replace("\xa0", " "))
         doc.close()
         text = "\n".join(pages_text).strip()
     except Exception as e:
@@ -47,7 +47,7 @@ def extract_text_from_pdf(file_bytes_or_path: Union[bytes, str, Path]) -> str:
         try:
             stream = io.BytesIO(file_bytes_or_path) if isinstance(file_bytes_or_path, bytes) else open(file_bytes_or_path, "rb")
             with pdfplumber.open(stream) as pdf:
-                plumber_pages = [page.extract_text() or "" for page in pdf.pages]
+                plumber_pages = [(page.extract_text() or "").replace("\xa0", " ") for page in pdf.pages]
                 plumber_text = "\n".join(plumber_pages).strip()
                 if len(plumber_text) > len(text):
                     text = plumber_text
@@ -56,7 +56,7 @@ def extract_text_from_pdf(file_bytes_or_path: Union[bytes, str, Path]) -> str:
         except Exception as e:
             print(f"[DocParser] pdfplumber fallback warning: {e}")
 
-    return text
+    return text.replace("\xa0", " ")
 
 def extract_text_from_docx(file_bytes_or_path: Union[bytes, str, Path]) -> str:
     """Extracts structured text from Word .docx file using python-docx."""

@@ -1,5 +1,7 @@
 import streamlit as st
 from frontend import api_client
+from frontend.auth_session import set_login_session
+
 
 def render_login_view():
     st.markdown("""
@@ -30,8 +32,7 @@ def render_login_view():
                         with st.spinner("Đang xác thực thông tin..."):
                             ok, res = api_client.login(username.strip(), password)
                             if ok and isinstance(res, dict):
-                                st.session_state.user = res
-                                st.session_state.role = res.get("role")
+                                set_login_session(res)
                                 st.success(f"Đăng nhập thành công! Chào mừng {res.get('name')}.")
                                 st.rerun()
                             else:
@@ -44,22 +45,18 @@ def render_login_view():
             with b1:
                 if st.button("Quản trị viên", icon=":material/admin_panel_settings:", use_container_width=True):
                     ok, res = api_client.login("admin", "123")
-                    if ok:
-                        st.session_state.user = res
-                        st.session_state.role = "admin"
+                    if ok and isinstance(res, dict):
+                        set_login_session(res)
                         st.rerun()
             with b2:
                 if st.button("Giảng viên", icon=":material/school:", use_container_width=True):
                     ok, res = api_client.login("gv001", "123")
-                    if ok:
-                        st.session_state.user = res
-                        st.session_state.role = "teacher"
+                    if ok and isinstance(res, dict):
+                        set_login_session(res)
                         st.rerun()
             with b3:
                 if st.button("Sinh viên", icon=":material/person:", use_container_width=True):
                     ok, res = api_client.login("B2113333", "123")
-                    if ok:
-                        st.session_state.user = res
-                        st.session_state.role = "student"
+                    if ok and isinstance(res, dict):
+                        set_login_session(res)
                         st.rerun()
-

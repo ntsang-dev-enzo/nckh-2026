@@ -107,10 +107,26 @@ def register_topic(topic_id: str, student_id: str):
     except Exception as e:
         return False, str(e)
 
-def unregister_topic(topic_id: str, student_id: str):
+def unregister_topic(topic_id: str, student_id: str, role: str = "student"):
     url = f"{BASE_URL}/api/topics/{topic_id}/register"
     try:
-        res = requests.delete(url, params={"studentId": student_id}, timeout=10)
+        res = requests.delete(url, params={"studentId": student_id, "role": role}, timeout=10)
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+def approve_topic_student(topic_id: str, student_id: str):
+    url = f"{BASE_URL}/api/topics/{topic_id}/students/{student_id}/approve"
+    try:
+        res = requests.post(url, timeout=10)
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+def remove_topic_student(topic_id: str, student_id: str):
+    url = f"{BASE_URL}/api/topics/{topic_id}/students/{student_id}"
+    try:
+        res = requests.delete(url, timeout=10)
         return handle_response(res)
     except Exception as e:
         return False, str(e)
@@ -281,6 +297,14 @@ def get_users(role=None):
         return data if ok else []
     except:
         return []
+
+def get_user(user_id: str):
+    url = f"{BASE_URL}/api/users/{user_id}"
+    try:
+        res = requests.get(url, timeout=10)
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
 
 def create_user(payload: Dict[str, Any]):
     url = f"{BASE_URL}/api/users"

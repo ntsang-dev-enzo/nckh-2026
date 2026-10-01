@@ -42,9 +42,11 @@ SECRET_KEY = os.getenv("SECRET_KEY", "tttn-super-secure-secret-key-2026")
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "762943846201-2d2ag34l0svm39fugij5e3bl2g979v31.apps.googleusercontent.com")
 ENABLE_CTU_EMAIL_DOMAIN_RESTRICTION = os.getenv("ENABLE_CTU_EMAIL_DOMAIN_RESTRICTION", "false").lower() == "true"
 
-# AI keys
+# AI keys & models
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+QWEN_MODEL_NAME = os.getenv("QWEN_MODEL_NAME", "qwen3.5:9b")
+OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434")
 
 # Local topic similarity; independent of the existing report RAG/Turnitin pipeline.
 TOPIC_EMBEDDING_MODEL = os.getenv(

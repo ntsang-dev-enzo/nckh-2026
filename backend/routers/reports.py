@@ -4,7 +4,6 @@ from fastapi import APIRouter, HTTPException, Query, Response, UploadFile, File,
 from pydantic import BaseModel
 from backend.database import db
 from backend.services.doc_parser import extract_text_from_upload, decode_base64_content
-from backend.services.turnitin_service import check_turnitin_against_corpus
 from backend.services.rag_service import rag_service
 from backend.services.excel_service import build_grade_report_excel
 from backend.services.ai_summary_service import generate_report_summary
@@ -87,18 +86,13 @@ def upload_report_json(topic_id: str, payload: ReportUploadBody):
     if not student_id:
         raise HTTPException(status_code=400, detail="Thiếu studentId")
 
-    # 1. Extract text using python-docx / PyMuPDF / pdfplumber
+    # 1. Trích xuất văn bản từ file
     extracted_text = extract_text_from_upload(file_name, raw_content)
 
-    # 2. Automatically generate 10-20 line executive AI summary
+    # 2. Tự động tóm tắt bằng AI (Qwen 3.5 9B / TextRank fallback)
     ai_summary = generate_report_summary(extracted_text, file_name)
 
-    # 3. Check Turnitin similarity against existing topics & reports
-    corpus = db.fetch_all("SELECT id, title, description, file_content FROM topics WHERE id != %s", (topic_id,))
-    turnitin_result = check_turnitin_against_corpus(extracted_text, corpus)
-    sim_score = turnitin_result.get("similarity_score", 0.0)
-
-    # 4. Insert into topic_reports with extracted_text and summary
+    # 3. Lưu vào topic_reports
     report_id = db.execute_returning_id("""
         INSERT INTO topic_reports (topic_id, student_id, file_name, file_type, file_content, extracted_text, summary, status, attachments)
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
@@ -107,23 +101,19 @@ def upload_report_json(topic_id: str, payload: ReportUploadBody):
         payload.status or "uploaded", json.dumps(payload.attachments or [])
     ))
 
-    # Async / background Qdrant indexing
+    # 4. Index vào Qdrant RAG (background)
     rag_service.index_document(
         doc_id=f"report_{report_id}",
         text=extracted_text,
         metadata={"topic_id": topic_id, "student_id": student_id, "file_name": file_name}
     )
 
-    # Update topic similarity score if higher
-    db.execute("UPDATE topics SET similarity_score = %s WHERE id = %s", (sim_score, topic_id))
-
     return {
         "message": "Nộp báo cáo thành công",
         "reportId": report_id,
         "extractedTextLength": len(extracted_text),
         "summary": ai_summary,
-        "similarityScore": sim_score,
-        "turnitin": turnitin_result
+        "similarityScore": 0.0,   # Không kiểm tra Turnitin nữa
     }
 
 @router.get("/api/reports/{report_id}/download")

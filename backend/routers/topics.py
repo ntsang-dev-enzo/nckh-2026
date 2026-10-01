@@ -89,7 +89,7 @@ def format_topic_row(topic: dict) -> dict:
 
     # Get registered students
     student_rows = db.fetch_all("""
-        SELECT u.id, u.username, u.name, u.email, u.class_id
+        SELECT u.id, u.username, u.name, u.email, u.class_id, ts.status
         FROM topic_students ts
         JOIN users u ON ts.student_id = u.id
         WHERE ts.topic_id = %s
@@ -103,7 +103,8 @@ def format_topic_row(topic: dict) -> dict:
             "name": s["name"],
             "email": s["email"],
             "classId": s.get("class_id"),
-            "registeredAt": ""
+            "status": s.get("status") or "pending",
+            "registeredAt": str(s.get("created_at") or "")
         })
     
     t["students"] = students_list
@@ -313,7 +314,6 @@ def register_topic(topic_id: str, payload: RegisterRequest):
     if cfg and cfg.get("register_deadline"):
         from datetime import date
         today = date.today()
-        # Parse register_deadline
         dl = cfg.get("register_deadline")
         if isinstance(dl, str):
             try:
@@ -323,52 +323,130 @@ def register_topic(topic_id: str, payload: RegisterRequest):
             except:
                 pass
 
+    # RULE 1: Each student can only choose 1 topic at a time (pending or approved)
+    student_active_registrations = db.fetch_all(
+        "SELECT topic_id, status FROM topic_students WHERE student_id = %s",
+        (student_id,)
+    )
+    if student_active_registrations:
+        raise HTTPException(
+            status_code=400,
+            detail="Mỗi sinh viên chỉ được đăng ký tối đa 1 đồ án! Bạn cần hủy yêu cầu cũ hoặc liên hệ giảng viên xóa tên nếu muốn chọn đề tài khác."
+        )
+
     # Check max students on topic
     current_reg = db.fetch_all("SELECT student_id FROM topic_students WHERE topic_id = %s", (topic_id,))
-    if any(r["student_id"] == student_id for r in current_reg):
-        raise HTTPException(status_code=400, detail="Bạn đã đăng ký đề tài này rồi!")
-
     max_students = topic.get("max_students") or 1
     if len(current_reg) >= max_students:
         raise HTTPException(status_code=400, detail="Đề tài này đã đủ số lượng sinh viên đăng ký!")
 
-    # Check max topics per student
-    max_per_student = (cfg.get("max_topics_per_student") or 1) if cfg else 1
-    student_topics = db.fetch_all("SELECT topic_id FROM topic_students WHERE student_id = %s", (student_id,))
-    if len(student_topics) >= max_per_student:
-        raise HTTPException(status_code=400, detail=f"Mỗi sinh viên chỉ được đăng ký tối đa {max_per_student} đề tài!")
-
-    # Add to topic_students
-    db.execute("INSERT INTO topic_students (topic_id, student_id) VALUES (%s, %s)", (topic_id, student_id))
-    # Update single student_id column for compatibility
-    db.execute("UPDATE topics SET student_id = %s WHERE id = %s", (student_id, topic_id))
+    # Add to topic_students with status 'pending' (requires lecturer approval)
+    db.execute(
+        "INSERT INTO topic_students (topic_id, student_id, status) VALUES (%s, %s, 'pending')",
+        (topic_id, student_id)
+    )
 
     # Send notification to teacher
     teacher_id = topic.get("teacher_id")
     if teacher_id:
         db.execute("""
             INSERT INTO notifications (user_id, title, message, type)
-            VALUES (%s, %s, %s, 'success')
+            VALUES (%s, %s, %s, 'info')
         """, (
             teacher_id,
-            "Có sinh viên đăng ký đề tài",
-            f"Sinh viên {student.get('name')} ({student.get('username')}) đã đăng ký đề tài '{topic.get('title')}'."
+            "Yêu cầu đăng ký đồ án mới",
+            f"Sinh viên {student.get('name')} ({student.get('username')}) đã gửi yêu cầu đăng ký đề tài '{topic.get('title')}'. Vui lòng xem xét và phê duyệt."
         ))
 
-    return {"message": "Đăng ký đề tài thành công", "topic": get_topic(topic_id)}
+    return {
+        "message": "Gửi yêu cầu đăng ký đồ án thành công. Vui lòng đợi Giảng viên hướng dẫn duyệt!",
+        "topic": get_topic(topic_id)
+    }
 
 @router.delete("/{topic_id}/register")
-def unregister_topic(topic_id: str, studentId: Optional[str] = None):
+def unregister_topic(topic_id: str, studentId: Optional[str] = None, role: Optional[str] = None):
     if not studentId:
         raise HTTPException(status_code=400, detail="Thiếu tham số studentId")
 
-    affected = db.execute("DELETE FROM topic_students WHERE topic_id = %s AND student_id = %s", (topic_id, studentId))
-    if affected == 0:
+    reg = db.fetch_one(
+        "SELECT * FROM topic_students WHERE topic_id = %s AND student_id = %s",
+        (topic_id, studentId)
+    )
+    if not reg:
         raise HTTPException(status_code=404, detail="Sinh viên chưa đăng ký đề tài này")
 
+    reg_status = reg.get("status") or "pending"
+
+    # RULE 2: If approved, student CANNOT cancel by themselves. Only teacher/admin can delete the student.
+    if reg_status == "approved" and role != "teacher" and role != "admin":
+        raise HTTPException(
+            status_code=400,
+            detail="Đồ án đã được giảng viên duyệt chính thức. Bạn không thể tự hủy đăng ký! Nếu muốn thay đổi, vui lòng liên hệ Giảng viên hướng dẫn để được xóa tên."
+        )
+
+    db.execute("DELETE FROM topic_students WHERE topic_id = %s AND student_id = %s", (topic_id, studentId))
+
     # Update topics student_id
-    remaining = db.fetch_all("SELECT student_id FROM topic_students WHERE topic_id = %s LIMIT 1", (topic_id,))
+    remaining = db.fetch_all("SELECT student_id FROM topic_students WHERE topic_id = %s AND status = 'approved' LIMIT 1", (topic_id,))
     new_sid = remaining[0]["student_id"] if remaining else None
     db.execute("UPDATE topics SET student_id = %s WHERE id = %s", (new_sid, topic_id))
 
     return {"message": "Hủy đăng ký đề tài thành công"}
+
+@router.post("/{topic_id}/students/{student_id}/approve")
+def approve_student_registration(topic_id: str, student_id: str):
+    reg = db.fetch_one(
+        "SELECT * FROM topic_students WHERE topic_id = %s AND student_id = %s",
+        (topic_id, student_id)
+    )
+    if not reg:
+        raise HTTPException(status_code=404, detail="Không tìm thấy yêu cầu đăng ký của sinh viên cho đề tài này")
+
+    db.execute(
+        "UPDATE topic_students SET status = 'approved' WHERE topic_id = %s AND student_id = %s",
+        (topic_id, student_id)
+    )
+    db.execute("UPDATE topics SET student_id = %s WHERE id = %s", (student_id, topic_id))
+
+    topic = db.fetch_one("SELECT * FROM topics WHERE id = %s", (topic_id,))
+    topic_title = topic.get("title") if topic else "đề tài"
+
+    db.execute("""
+        INSERT INTO notifications (user_id, title, message, type)
+        VALUES (%s, %s, %s, 'success')
+    """, (
+        student_id,
+        "Đăng ký đồ án đã được duyệt",
+        f"Giảng viên hướng dẫn đã phê duyệt yêu cầu thực hiện đề tài '{topic_title}' của bạn."
+    ))
+
+    return {"message": "Phê duyệt sinh viên thực hiện đề tài thành công", "topic": get_topic(topic_id)}
+
+@router.delete("/{topic_id}/students/{student_id}")
+def remove_student_from_topic(topic_id: str, student_id: str):
+    reg = db.fetch_one(
+        "SELECT * FROM topic_students WHERE topic_id = %s AND student_id = %s",
+        (topic_id, student_id)
+    )
+    if not reg:
+        raise HTTPException(status_code=404, detail="Không tìm thấy sinh viên trong đề tài này")
+
+    db.execute("DELETE FROM topic_students WHERE topic_id = %s AND student_id = %s", (topic_id, student_id))
+
+    remaining = db.fetch_all("SELECT student_id FROM topic_students WHERE topic_id = %s AND status = 'approved' LIMIT 1", (topic_id,))
+    new_sid = remaining[0]["student_id"] if remaining else None
+    db.execute("UPDATE topics SET student_id = %s WHERE id = %s", (new_sid, topic_id))
+
+    topic = db.fetch_one("SELECT * FROM topics WHERE id = %s", (topic_id,))
+    topic_title = topic.get("title") if topic else "đề tài"
+
+    db.execute("""
+        INSERT INTO notifications (user_id, title, message, type)
+        VALUES (%s, %s, %s, 'warning')
+    """, (
+        student_id,
+        "Cập nhật đăng ký đồ án",
+        f"Giảng viên đã xóa tên bạn khỏi đề tài '{topic_title}'. Bạn hiện có thể đăng ký chọn đề tài mới."
+    ))
+
+    return {"message": "Đã xóa tên sinh viên khỏi đề tài thành công"}

@@ -1,5 +1,6 @@
 import streamlit as st
 from frontend import api_client
+from frontend.summary_formatter import render_ai_summary_card
 
 def render_teacher_view(user: dict):
     teacher_id = user["id"]
@@ -48,11 +49,50 @@ def render_teacher_view(user: dict):
             pending_proposals = len([p for p in proposals if p.get("status") == "Chờ duyệt"])
             st.metric("Đề xuất chờ duyệt", pending_proposals)
 
+        # Pending topic registrations by students
+        pending_registrations = []
+        for t in topics:
+            for s in t.get("students", []):
+                if s.get("status") == "pending":
+                    pending_registrations.append({"topic": t, "student": s})
+
         st.markdown("---")
-        st.markdown("### Đề xuất đề tài mới cần duyệt")
+        st.markdown("### Yêu cầu đăng ký đồ án chờ phê duyệt")
+        if not pending_registrations:
+            st.info("Hiện không có sinh viên nào đang chờ phê duyệt đăng ký đồ án.")
+        else:
+            for pr in pending_registrations:
+                pt = pr["topic"]
+                ps = pr["student"]
+                with st.container(border=True):
+                    col_p1, col_p2 = st.columns([3.5, 1.5])
+                    with col_p1:
+                        st.markdown(f"**Đề tài: {pt.get('title')}**")
+                        st.write(f"Sinh viên: **{ps.get('name')}** (MSSV: `{ps.get('username')}`) - Lớp: `{ps.get('classId') or 'Chưa rõ'}`")
+                        st.caption(f"Email: {ps.get('email')}")
+                    with col_p2:
+                        b_ok, b_rej = st.columns(2)
+                        with b_ok:
+                            if st.button("Duyệt", key=f"dash_app_st_{pt['id']}_{ps['id']}", icon=":material/check:", type="primary", use_container_width=True):
+                                ok, res = api_client.approve_topic_student(pt["id"], ps["id"])
+                                if ok:
+                                    st.success("Đã phê duyệt sinh viên thực hiện đồ án!")
+                                    st.rerun()
+                                else:
+                                    st.error(f"Lỗi: {res}")
+                        with b_rej:
+                            if st.button("Từ chối", key=f"dash_rej_st_{pt['id']}_{ps['id']}", icon=":material/close:", use_container_width=True):
+                                ok, res = api_client.remove_topic_student(pt["id"], ps["id"])
+                                if ok:
+                                    st.warning("Đã từ chối yêu cầu đăng ký!")
+                                    st.rerun()
+                                else:
+                                    st.error(f"Lỗi: {res}")
+        st.markdown("---")
+        st.markdown("### Đề xuất đề tài mới từ sinh viên cần duyệt")
         pending_list = [p for p in proposals if p.get("status") == "Chờ duyệt"]
         if not pending_list:
-            st.info("Hiện không có đề xuất nào đang chờ duyệt.")
+            st.info("Hiện không có đề xuất mới nào đang chờ duyệt.")
         else:
             for p in pending_list:
                 with st.container(border=True):
@@ -91,12 +131,46 @@ def render_teacher_view(user: dict):
                         if t.get("description"):
                             st.write(t.get("description"))
 
-                        # Registered students list
+                        # Registered students list with status & management
                         students = t.get("students", [])
                         if students:
-                            st.markdown("**Sinh viên đăng ký thực hiện:**")
+                            st.markdown("**Danh sách sinh viên đăng ký thực hiện:**")
                             for s in students:
-                                st.markdown(f"- **{s.get('name')}** ({s.get('username')}) - Lớp: `{s.get('classId') or 'Chưa rõ'}` - Email: `{s.get('email')}`")
+                                st_status = s.get("status") or "pending"
+                                with st.container(border=True):
+                                    col_sinfo, col_sact = st.columns([3, 2.2])
+                                    with col_sinfo:
+                                        st.markdown(f"**{s.get('name')}** (`{s.get('username')}`)")
+                                        st.caption(f"Lớp: `{s.get('classId') or 'Chưa rõ'}` | Email: `{s.get('email')}`")
+                                    with col_sact:
+                                        if st_status == "pending":
+                                            st.markdown('<span class="badge-amber">⏳ Chờ duyệt</span>', unsafe_allow_html=True)
+                                            b1, b2 = st.columns(2)
+                                            with b1:
+                                                if st.button("Duyệt", key=f"top_app_{t['id']}_{s['id']}", icon=":material/check:", type="primary", use_container_width=True):
+                                                    ok, res = api_client.approve_topic_student(t["id"], s["id"])
+                                                    if ok:
+                                                        st.success("Đã phê duyệt sinh viên thực hiện đề tài!")
+                                                        st.rerun()
+                                                    else:
+                                                        st.error(f"Lỗi: {res}")
+                                            with b2:
+                                                if st.button("Từ chối", key=f"top_rej_{t['id']}_{s['id']}", icon=":material/close:", use_container_width=True):
+                                                    ok, res = api_client.remove_topic_student(t["id"], s["id"])
+                                                    if ok:
+                                                        st.warning("Đã từ chối yêu cầu của sinh viên!")
+                                                        st.rerun()
+                                                    else:
+                                                        st.error(f"Lỗi: {res}")
+                                        else:
+                                            st.markdown('<span class="badge-green">✅ Đã duyệt chính thức</span>', unsafe_allow_html=True)
+                                            if st.button("Xóa tên khỏi đề tài", key=f"top_del_st_{t['id']}_{s['id']}", icon=":material/person_remove:", type="secondary", use_container_width=True):
+                                                ok, res = api_client.remove_topic_student(t["id"], s["id"])
+                                                if ok:
+                                                    st.success(f"Đã xóa tên sinh viên {s.get('name')} khỏi đề tài. Sinh viên này có thể đăng ký đề tài khác!")
+                                                    st.rerun()
+                                                else:
+                                                    st.error(f"Lỗi: {res}")
                         else:
                             st.caption("Chưa có sinh viên đăng ký.")
 
@@ -272,15 +346,11 @@ def render_teacher_view(user: dict):
                     # --- PROMINENT AI EXECUTIVE SUMMARY (TEACHER ONLY) ---
                     summary_content = rep.get("summary")
                     if summary_content:
-                        st.markdown(f"""
-                            <div class="ai-summary-box">
-                                <div class="ai-summary-header">
-                                    <span class="ai-summary-title">Bản tóm tắt báo cáo đồ án (Bảo mật - Dành riêng cho Giảng viên)</span>
-                                    <span class="ai-summary-badge">Bảo mật GV - Tóm tắt AI</span>
-                                </div>
-                                <div class="ai-summary-body">{summary_content}</div>
-                            </div>
-                        """, unsafe_allow_html=True)
+                        render_ai_summary_card(
+                            raw_summary=summary_content,
+                            file_name=rep.get("fileName") or "Báo cáo đồ án",
+                            report_id=rep.get("id")
+                        )
                     else:
                         st.warning("Báo cáo này chưa có bản tóm tắt AI. Thầy/Cô có thể bấm nút 'Tạo lại tóm tắt AI' ở trên để tiến hành phân tích.")
 

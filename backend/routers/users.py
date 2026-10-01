@@ -92,8 +92,8 @@ def get_user(user_id: str):
         FROM users u
         LEFT JOIN faculties f ON u.faculty_id = f.id
         LEFT JOIN majors m ON u.major_id = m.id
-        WHERE u.id = %s
-    """, (user_id,))
+        WHERE u.id = %s OR u.username = %s
+    """, (user_id, user_id))
     if not row:
         raise HTTPException(status_code=404, detail="Không tìm thấy người dùng")
     return format_user_row(row)

@@ -18,115 +18,218 @@ def render_student_view(user: dict):
         </div>
     """, unsafe_allow_html=True)
 
-    tab1, tab2, tab3, tab4, tab5 = st.tabs([
-        "Đề tài khả dụng",
-        "Đề tài của tôi & Báo cáo",
-        "Đề xuất đề tài mới",
-        "Trợ lý AI (RAG)",
-        "Thông báo"
-    ])
+    # Use a persistent tab key and on_change='ignore' so rerun doesn't reset to Tab 1.
+    # After a successful upload we store '_active_tab' so the default tab can be restored.
+    if "_active_tab" not in st.session_state:
+        st.session_state["_active_tab"] = "Đề tài khả dụng"
+
+    tab1, tab2, tab3, tab4, tab5 = st.tabs(
+        ["Đề tài khả dụng", "Đề tài của tôi & Báo cáo", "Đề xuất đề tài mới", "Trợ lý AI (RAG)", "Thông báo"],
+        default=st.session_state["_active_tab"],
+        key="student_tabs",
+        on_change="ignore",
+    )
+
+    # Initialise upload counter used to reset the file_uploader widget key after submit
+    if "_upload_counter" not in st.session_state:
+        st.session_state["_upload_counter"] = 0
+
+    # Check student's current registered topic
+    my_registered_topics = api_client.get_topics(student_id=student_id)
+    current_registered_topic = my_registered_topics[0] if my_registered_topics else None
+    student_reg_status = None
+    if current_registered_topic:
+        for s in current_registered_topic.get("students", []):
+            if str(s.get("id")) == str(student_id):
+                student_reg_status = s.get("status") or "pending"
+                break
+        if not student_reg_status:
+            student_reg_status = "pending"
+
+    # Confirmation Modal Dialog for Topic Registration
+    @st.dialog("Xác nhận đăng ký đồ án")
+    def show_confirm_registration_dialog(target_topic: dict):
+        st.markdown(f"### {target_topic.get('title')}")
+        st.markdown(f"**Giảng viên hướng dẫn**: {target_topic.get('teacherName') or 'Chưa chỉ định'}")
+        st.markdown(f"**Chuyên ngành**: `{target_topic.get('department') or 'Chung'}` | **Học kỳ**: `{target_topic.get('semester') or 'Mặc định'}` | **Loại**: `{target_topic.get('type') or 'Luận văn'}`")
+        if target_topic.get("description"):
+            st.caption(f"Mô tả: {target_topic.get('description')}")
+
+        st.warning("""
+            **Lưu ý quan trọng trước khi đăng ký:**
+            - Mỗi sinh viên chỉ được chọn **tối đa 1 đồ án**.
+            - Sau khi đăng ký, yêu cầu sẽ ở trạng thái **Chờ giảng viên duyệt** và hệ thống sẽ **ẩn tất cả các đồ án khác**.
+            - Bạn có thể hủy chọn **trước khi** giảng viên duyệt. Nếu giảng viên **đã duyệt**, chỉ giảng viên mới có quyền xóa tên bạn khỏi đề tài để chọn lại.
+        """)
+
+        col_act1, col_act2 = st.columns([1.5, 1])
+        with col_act1:
+            if st.button("Xác nhận Đăng ký", key=f"dlg_confirm_{target_topic['id']}", icon=":material/check_circle:", type="primary", use_container_width=True):
+                with st.spinner("Đang gửi yêu cầu đăng ký..."):
+                    ok, res = api_client.register_topic(target_topic["id"], student_id)
+                    if ok:
+                        st.success("Đã gửi yêu cầu đăng ký đồ án thành công! Vui lòng chờ Giảng viên duyệt.")
+                        st.rerun()
+                    else:
+                        st.error(f"Lỗi: {res}")
+        with col_act2:
+            if st.button("Hủy bỏ", key="dlg_cancel_btn", icon=":material/close:", use_container_width=True):
+                st.rerun()
 
     # -------------------------------------------------------------
-    # TAB 1: ĐỀ TÀI KHẢ DỤNG
+    # TAB 1: ĐỀ TÀI KHẢ DỤNG / ĐỀ TÀI ĐÃ CHỌN
     # -------------------------------------------------------------
     with tab1:
-        st.subheader("Danh sách đề tài tốt nghiệp / niên luận đang mở")
-        
-        c1, c2 = st.columns([2, 1])
-        with c1:
-            search_kw = st.text_input("Tìm kiếm đề tài theo tên hoặc từ khóa...", key="st_search")
-        with c2:
-            majors = api_client.get_majors()
-            maj_options = ["Tất cả chuyên ngành"] + [m["name"] for m in majors]
-            selected_maj = st.selectbox("Lọc theo chuyên ngành:", maj_options)
+        if current_registered_topic:
+            # RULE: Once a student has selected a topic, hide all other topics!
+            if student_reg_status == "pending":
+                st.markdown("""
+                    <div style="background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.5); border-radius: 10px; padding: 1.2rem; margin-bottom: 1.5rem;">
+                        <div style="display: flex; align-items: center; gap: 8px; font-weight: bold; font-size: 1.1rem; color: #eab308; margin-bottom: 0.4rem;">
+                            <span>⏳</span> ĐỒ ÁN ĐANG CHỜ GIẢNG VIÊN HƯỚNG DẪN DUYỆT
+                        </div>
+                        <div style="font-size: 0.95rem; color: #cbd5e1; line-height: 1.5;">
+                            Bạn đã đăng ký đồ án dưới đây và đang chờ Giảng viên phê duyệt. 
+                            Theo quy chế <b>mỗi sinh viên chỉ được chọn 1 đồ án</b>, hệ thống đã <b>tạm ẩn tất cả các đề tài khác</b>.<br>
+                            <i>Bạn có thể bấm hủy yêu cầu bên dưới để chọn đề tài khác trước khi Giảng viên duyệt.</i>
+                        </div>
+                    </div>
+                """, unsafe_allow_html=True)
+            else:
+                st.markdown("""
+                    <div style="background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.5); border-radius: 10px; padding: 1.2rem; margin-bottom: 1.5rem;">
+                        <div style="display: flex; align-items: center; gap: 8px; font-weight: bold; font-size: 1.1rem; color: #22c55e; margin-bottom: 0.4rem;">
+                            <span>✅</span> ĐỒ ÁN ĐÃ ĐƯỢC GIẢNG VIÊN DUYỆT CHÍNH THỨC
+                        </div>
+                        <div style="font-size: 0.95rem; color: #cbd5e1; line-height: 1.5;">
+                            Bạn đã được Giảng viên hướng dẫn chính thức phê duyệt thực hiện đồ án dưới đây. Toàn bộ các đề tài khác đã được ẩn.<br>
+                            <b>Quy định đổi đề tài:</b> Vì đề tài đã được duyệt chính thức, bạn <b>không thể tự hủy</b>. Nếu muốn thay đổi đề tài, bạn phải liên hệ Giảng viên hướng dẫn để giảng viên xóa tên bạn khỏi danh sách thực hiện.
+                        </div>
+                    </div>
+                """, unsafe_allow_html=True)
 
-        # Fetch topics
-        all_topics = api_client.get_topics(status="approved")
-        
-        # Filter
-        filtered = []
-        for t in all_topics:
-            if selected_maj != "Tất cả chuyên ngành" and t.get("department") != selected_maj:
-                continue
-            if search_kw:
-                kw = search_kw.lower()
-                if kw not in (t.get("title") or "").lower() and kw not in (t.get("description") or "").lower():
-                    continue
-            filtered.append(t)
-
-        st.caption(f"Tìm thấy **{len(filtered)}** đề tài phù hợp.")
-
-        for t in filtered:
-            is_registered = student_id in t.get("studentIds", [])
-            is_full = t.get("currentStudents", 0) >= t.get("maxStudents", 1)
-
+            # Display only the selected topic
             with st.container(border=True):
-                col_info, col_btn = st.columns([3.5, 1.2])
+                col_info, col_btn = st.columns([3.5, 1.3])
                 with col_info:
-                    st.markdown(f"#### {t.get('title')}")
-                    st.markdown(f"**Giảng viên hướng dẫn**: {t.get('teacherName') or 'Chưa chỉ định'}")
-                    st.markdown(f"**Chuyên ngành**: `{t.get('department') or 'Chung'}` | **Học kỳ**: `{t.get('semester') or 'Mặc định'}` | **Loại**: `{t.get('type') or 'Luận văn'}`")
-                    if t.get("description"):
-                        with st.expander("Xem mô tả chi tiết đề tài", icon=":material/info:"):
-                            st.write(t.get("description"))
+                    st.markdown(f"### {current_registered_topic.get('title')}")
+                    st.markdown(f"**Giảng viên hướng dẫn**: {current_registered_topic.get('teacherName') or 'Chưa chỉ định'}")
+                    st.markdown(f"**Chuyên ngành**: `{current_registered_topic.get('department') or 'Chung'}` | **Học kỳ**: `{current_registered_topic.get('semester') or 'Mặc định'}` | **Loại**: `{current_registered_topic.get('type') or 'Luận văn'}`")
+                    if current_registered_topic.get("description"):
+                        st.info(f"**Mô tả đề tài**: {current_registered_topic.get('description')}")
                 
                 with col_btn:
-                    current_count = t.get("currentStudents", 0)
-                    max_count = t.get("maxStudents", 1)
+                    current_count = current_registered_topic.get("currentStudents", 0)
+                    max_count = current_registered_topic.get("maxStudents", 1)
                     st.metric("Số lượng đăng ký", f"{current_count} / {max_count}")
 
-                    if is_registered:
-                        st.markdown('<span class="badge-green">Đang thực hiện</span>', unsafe_allow_html=True)
-                    elif is_full:
-                        st.markdown('<span class="badge-amber">Đã đủ số lượng</span>', unsafe_allow_html=True)
-                    else:
-                        if st.button("Đăng ký", key=f"reg_{t['id']}", icon=":material/how_to_reg:", type="primary", use_container_width=True):
-                            with st.spinner("Đang xử lý đăng ký..."):
-                                ok, res = api_client.register_topic(t["id"], student_id)
+                    if student_reg_status == "pending":
+                        st.markdown('<span class="badge-amber" style="font-size: 0.9rem; padding: 0.4rem 0.8rem;">⏳ Chờ giảng viên duyệt</span>', unsafe_allow_html=True)
+                        st.markdown("<br>", unsafe_allow_html=True)
+                        if st.button("Hủy yêu cầu chọn đồ án", key="cancel_reg_tab1_btn", icon=":material/cancel:", type="secondary", use_container_width=True):
+                            with st.spinner("Đang xử lý hủy yêu cầu..."):
+                                ok, res = api_client.unregister_topic(current_registered_topic["id"], student_id, role="student")
                                 if ok:
-                                    st.success("Đăng ký đề tài thành công!")
+                                    st.success("Đã hủy yêu cầu đăng ký đồ án thành công. Toàn bộ danh sách đề tài đã mở lại!")
                                     st.rerun()
                                 else:
                                     st.error(f"Lỗi: {res}")
+                    else:
+                        st.markdown('<span class="badge-green" style="font-size: 0.9rem; padding: 0.4rem 0.8rem;">✅ Đã duyệt chính thức</span>', unsafe_allow_html=True)
+                        st.caption("Muốn đổi đề tài? Vui lòng liên hệ Giảng viên để xóa tên.")
+
+        else:
+            # Student has not registered any topic yet: display all available topics
+            st.subheader("Danh sách đề tài tốt nghiệp / niên luận đang mở")
+            st.caption("Mỗi sinh viên chỉ được chọn 1 đồ án. Bấm 'Đăng ký' để gửi yêu cầu tới Giảng viên hướng dẫn.")
+            
+            c1, c2 = st.columns([2, 1])
+            with c1:
+                search_kw = st.text_input("Tìm kiếm đề tài theo tên hoặc từ khóa...", key="st_search")
+            with c2:
+                majors = api_client.get_majors()
+                maj_options = ["Tất cả chuyên ngành"] + [m["name"] for m in majors]
+                selected_maj = st.selectbox("Lọc theo chuyên ngành:", maj_options)
+
+            # Fetch approved topics
+            all_topics = api_client.get_topics(status="approved")
+            
+            # Filter
+            filtered = []
+            for t in all_topics:
+                if selected_maj != "Tất cả chuyên ngành" and t.get("department") != selected_maj:
+                    continue
+                if search_kw:
+                    kw = search_kw.lower()
+                    if kw not in (t.get("title") or "").lower() and kw not in (t.get("description") or "").lower():
+                        continue
+                filtered.append(t)
+
+            st.caption(f"Tìm thấy **{len(filtered)}** đề tài phù hợp.")
+
+            for t in filtered:
+                is_full = t.get("currentStudents", 0) >= t.get("maxStudents", 1)
+
+                with st.container(border=True):
+                    col_info, col_btn = st.columns([3.5, 1.2])
+                    with col_info:
+                        st.markdown(f"#### {t.get('title')}")
+                        st.markdown(f"**Giảng viên hướng dẫn**: {t.get('teacherName') or 'Chưa chỉ định'}")
+                        st.markdown(f"**Chuyên ngành**: `{t.get('department') or 'Chung'}` | **Học kỳ**: `{t.get('semester') or 'Mặc định'}` | **Loại**: `{t.get('type') or 'Luận văn'}`")
+                        if t.get("description"):
+                            with st.expander("Xem mô tả chi tiết đề tài", icon=":material/info:"):
+                                st.write(t.get("description"))
+                    
+                    with col_btn:
+                        current_count = t.get("currentStudents", 0)
+                        max_count = t.get("maxStudents", 1)
+                        st.metric("Số lượng đăng ký", f"{current_count} / {max_count}")
+
+                        if is_full:
+                            st.markdown('<span class="badge-amber">Đã đủ số lượng</span>', unsafe_allow_html=True)
+                        else:
+                            if st.button("Đăng ký", key=f"reg_{t['id']}", icon=":material/how_to_reg:", type="primary", use_container_width=True):
+                                show_confirm_registration_dialog(t)
 
     # -------------------------------------------------------------
     # TAB 2: ĐỀ TÀI CỦA TÔI & NỘP BÁO CÁO (KÈM TÓM TẮT AI TỪ .DOCX)
     # -------------------------------------------------------------
     with tab2:
-        my_topics = api_client.get_topics(student_id=student_id)
-        if not my_topics:
+        if not current_registered_topic:
             st.info("Bạn hiện chưa đăng ký đề tài nào. Hãy chuyển sang tab 'Đề tài khả dụng' để chọn đề tài phù hợp!")
         else:
-            if len(my_topics) > 1:
-                topic_options = {f"{t.get('title')} (Mã: {t.get('id')})": t for t in my_topics}
-                selected_label = st.selectbox("Chọn đề tài của bạn để quản lý báo cáo:", list(topic_options.keys()))
-                my_topic = topic_options[selected_label]
-            else:
-                my_topic = my_topics[0]
-
+            my_topic = current_registered_topic
             st.markdown(f"### {my_topic.get('title')}")
             st.markdown(f"**Giảng viên hướng dẫn**: {my_topic.get('teacherName')} | **Chuyên ngành**: {my_topic.get('department')} | **Học kỳ**: {my_topic.get('semester')}")
             
             if my_topic.get("description"):
                 st.info(f"**Mô tả đề tài**: {my_topic.get('description')}")
 
-            # Cancel registration button
-            if st.button("Hủy đăng ký đề tài này", key="unreg_btn", icon=":material/cancel:"):
-                ok, res = api_client.unregister_topic(my_topic["id"], student_id)
-                if ok:
-                    st.success("Hủy đăng ký thành công!")
-                    st.rerun()
-                else:
-                    st.error(f"Không thể hủy: {res}")
+            # Status and cancellation behavior
+            if student_reg_status == "pending":
+                st.warning("Trạng thái hiện tại: **Chờ giảng viên duyệt**. Bạn có thể hủy yêu cầu này nếu muốn đổi đề tài khác.")
+                if st.button("Hủy yêu cầu đăng ký đề tài này", key="unreg_btn", icon=":material/cancel:", type="secondary"):
+                    with st.spinner("Đang hủy yêu cầu..."):
+                        ok, res = api_client.unregister_topic(my_topic["id"], student_id, role="student")
+                        if ok:
+                            st.success("Hủy yêu cầu đăng ký thành công. Bạn có thể chọn đề tài khác!")
+                            st.rerun()
+                        else:
+                            st.error(f"Không thể hủy: {res}")
+            else:
+                st.success("Trạng thái hiện tại: **Đã được giảng viên duyệt chính thức**. Nếu muốn thay đổi đề tài, vui lòng liên hệ Giảng viên hướng dẫn để được xóa tên.")
 
             st.markdown("---")
             st.markdown("### Nộp báo cáo tiến độ / Đề cương / Luận văn")
             st.caption("Hệ thống hỗ trợ nộp file Word (.docx, .doc), PDF (.pdf) và LibreOffice Writer (.odt). Tệp báo cáo được lưu trữ an toàn và chuyển trực tiếp tới Giảng viên hướng dẫn để thẩm định và chấm điểm.")
 
+            # Upload key rotates after every successful submission so Streamlit
+            # recreates the widget fresh (clears any previously chosen file).
+            upload_key = f"student_upload_file_{st.session_state['_upload_counter']}"
             uploaded_file = st.file_uploader(
                 "Chọn file báo cáo (Word .docx, PDF .pdf hoặc LibreOffice .odt):",
                 type=["docx", "doc", "pdf", "odt", "txt"],
-                key="student_upload_file"
+                key=upload_key
             )
 
             if uploaded_file is not None:
@@ -150,7 +253,7 @@ def render_student_view(user: dict):
                 with col_up1:
                     st.write(f"Tập tin: `{uploaded_file.name}` ({round(len(file_bytes)/1024, 1)} KB)")
                 with col_up2:
-                    if st.button("Xác nhận Nộp báo cáo", icon=":material/upload_file:", type="primary", use_container_width=True):
+                    if st.button("Xác nhận Nộp báo cáo", key=f"upload_btn_{st.session_state['_upload_counter']}", icon=":material/upload_file:", type="primary", use_container_width=True):
                         with st.spinner("Đang xử lý tệp tin và kiểm tra Turnitin..."):
                             ok, res = api_client.upload_report(
                                 topic_id=my_topic["id"],
@@ -160,15 +263,26 @@ def render_student_view(user: dict):
                                 file_content_base64=file_base64
                             )
                             if ok:
-                                st.success("Nộp báo cáo thành công! Tệp tin đã được chuyển tới Giảng viên hướng dẫn để đánh giá.")
+                                # Rotate key so the file_uploader widget is recreated (cleared)
+                                st.session_state["_upload_counter"] += 1
+                                # Stay on Tab 2 after rerun
+                                st.session_state["_active_tab"] = "Đề tài của tôi & Báo cáo"
                                 sim = res.get("similarityScore", 0.0)
                                 if sim > 30.0:
-                                    st.warning(f"Cảnh báo trùng lặp Turnitin: {sim}%")
+                                    st.session_state["_upload_msg"] = ("warning", f"Nộp thành công! Cảnh báo trùng lặp Turnitin: {sim:.1f}%")
                                 else:
-                                    st.info(f"Điểm tương đồng Turnitin: {sim}% (Đạt tiêu chuẩn)")
+                                    st.session_state["_upload_msg"] = ("success", f"Nộp báo cáo thành công! Điểm tương đồng Turnitin: {sim:.1f}% (Đạt tiêu chuẩn)")
                                 st.rerun()
                             else:
                                 st.error(f"Lỗi tải lên: {res}")
+
+            # Show any pending notification from the last upload
+            if "_upload_msg" in st.session_state and st.session_state["_upload_msg"]:
+                msg_type, msg_text = st.session_state.pop("_upload_msg")
+                if msg_type == "success":
+                    st.success(msg_text)
+                else:
+                    st.warning(msg_text)
 
             # Previous submissions
             st.markdown("---")

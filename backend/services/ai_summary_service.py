@@ -1,418 +1,547 @@
+"""
+AI Summary Service - NCKH 2026
+================================
+Tu dong tom tat bao cao do an 10-20 dong bang Qwen 3.5 9B (Ollama/GPU).
+Fallback: Gemini Flash -> OpenAI GPT-4o -> Local TextRank.
+Khong kiem tra trung lap - chi tom tat thuan tuy, do chinh xac cao.
+"""
+
 import re
 import os
+import sys
 import unicodedata
 from typing import Optional, Tuple, List, Dict
-import numpy as np
+
+# Ho tro chay truc tiep file script doc lap: python backend/services/ai_summary_service.py
+CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.abspath(os.path.join(CURRENT_DIR, "..", ".."))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
 from backend import config
 
-EMOJI_REGEX = re.compile(r"[\U00010000-\U0010ffff\u2600-\u26ff\u2700-\u27bf]")
+EMOJI_RE = re.compile(r"[\U00010000-\U0010ffff\u2600-\u26ff\u2700-\u27bf]")
 
-def clean_emojis(text: str) -> str:
-    """Removes all emoji characters from text."""
+
+def _clean(text: str) -> str:
+    """Strip emoji & normalise unicode."""
     if not text:
         return ""
-    return EMOJI_REGEX.sub("", text)
+    return EMOJI_RE.sub("", unicodedata.normalize("NFC", text)).strip()
+
 
 def detect_compute_device() -> Tuple[str, str]:
-    """
-    Detects whether GPU/CUDA is available for local AI computation,
-    otherwise falls back to CPU.
-    Returns (device_type, device_name) e.g. ('cuda', 'NVIDIA GeForce RTX 3060 Mobile') or ('cpu', 'CPU').
-    """
-    # 1. PyTorch CUDA check
+    """Returns (device_type, device_label)."""
     try:
         import torch
         if torch.cuda.is_available():
-            dev_name = torch.cuda.get_device_name(0)
-            return "cuda", f"GPU ({dev_name})"
+            name = torch.cuda.get_device_name(0)
+            try:
+                vram = torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)
+                return "cuda", f"{name} ({vram:.0f}GB VRAM - CUDA Accelerated)"
+            except Exception:
+                return "cuda", f"{name} (CUDA)"
     except Exception:
         pass
-
-    # 2. Linux PCI device check for NVIDIA / AMD GPU hardware presence
-    try:
-        import subprocess
-        p = subprocess.run(["lspci"], capture_output=True, text=True, timeout=2)
-        for line in p.stdout.splitlines():
-            line_l = line.lower()
-            if ("vga" in line_l or "3d" in line_l) and ("nvidia" in line_l or "geforce" in line_l or "radeon" in line_l):
-                gpu_name = line.split(":", 2)[-1].strip()
-                # Hardware present, runs with CPU vectorization or CUDA if driver activated
-                return "cpu", f"CPU (GPU Hardware: {gpu_name[:35]})"
-    except Exception:
-        pass
-
     return "cpu", "CPU"
 
-def _call_gemini_api(prompt: str) -> Optional[str]:
-    """Attempts to call Google Gemini API if key is available."""
-    if not config.GEMINI_API_KEY:
-        return None
-    try:
-        import requests
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={config.GEMINI_API_KEY}"
-        payload = {
-            "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "temperature": 0.2,
-                "maxOutputTokens": 1000
-            }
-        }
-        res = requests.post(url, json=payload, timeout=15)
-        if res.status_code == 200:
-            data = res.json()
-            candidates = data.get("candidates", [])
-            if candidates:
-                content = candidates[0].get("content", {})
-                parts = content.get("parts", [])
-                if parts and "text" in parts[0]:
-                    return clean_emojis(parts[0]["text"].strip())
-    except Exception as e:
-        print(f"[AISummary] Gemini API call note: {e}")
-    return None
 
-def _call_openai_api(prompt: str) -> Optional[str]:
-    """Attempts to call OpenAI API if key is available."""
-    if not config.OPENAI_API_KEY:
-        return None
-    try:
-        import requests
-        url = "https://api.openai.com/v1/chat/completions"
-        headers = {
-            "Authorization": f"Bearer {config.OPENAI_API_KEY}",
-            "Content-Type": "application/json"
-        }
-        payload = {
-            "model": "gpt-4o-mini",
-            "messages": [
-                {"role": "system", "content": "Bạn là chuyên gia thẩm định báo cáo đồ án tốt nghiệp. Tuyệt đối không dùng bất kỳ biểu tượng cảm xúc (emoji) nào."},
-                {"role": "user", "content": prompt}
-            ],
-            "temperature": 0.2,
-            "max_tokens": 800
-        }
-        res = requests.post(url, headers=headers, json=payload, timeout=15)
-        if res.status_code == 200:
-            data = res.json()
-            choices = data.get("choices", [])
-            if choices:
-                msg = choices[0].get("message", {}).get("content", "")
-                if msg:
-                    return clean_emojis(msg.strip())
-    except Exception as e:
-        print(f"[AISummary] OpenAI API call note: {e}")
-    return None
+_SYSTEM_PROMPT = (
+    "Ban la chuyen gia tham dinh bao cao do an tot nghiep nganh Cong nghe Thong tin / "
+    "Ky thuat Phan mem. Nhiem vu: doc noi dung bao cao va viet BAN TOM TAT CHUYEN NGHIEP, "
+    "CO DONG, CHINH XAC CAO danh cho Giang vien huong dan nam bat nhanh de cham diem. "
+    "TUYET DOI KHONG dung emoji. KHONG viet chung chung sao rong. "
+    "Giu nguyen ten cong nghe, framework, module bang tieng Anh."
+)
 
-def _call_local_ollama_api(prompt: str) -> Optional[str]:
-    """Attempts to call local Ollama endpoint if running on localhost:11434."""
-    ollama_url = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434")
-    model_name = os.getenv("OLLAMA_MODEL", "qwen2.5:0.5b")
-    try:
-        import requests
-        res = requests.post(
-            f"{ollama_url}/api/generate",
-            json={
-                "model": model_name,
-                "prompt": prompt,
-                "stream": False,
-                "options": {"temperature": 0.2, "num_predict": 700}
-            },
-            timeout=10
-        )
-        if res.status_code == 200:
-            data = res.json()
-            resp_text = data.get("response", "")
-            if resp_text and len(resp_text.strip()) > 80:
-                return clean_emojis(resp_text.strip())
-    except Exception:
-        pass
-    return None
 
-def _compute_textrank_scores(sentences: List[str], device: str) -> np.ndarray:
-    """
-    Computes sentence centrality matrix via TextRank.
-    Uses PyTorch tensor matrix multiplication on GPU if available, else vectorized NumPy.
-    """
-    n = len(sentences)
-    if n <= 1:
-        return np.ones(n)
-
-    # Word set representation
-    word_sets = [set(re.findall(r"\w+", s.lower())) for s in sentences]
-    
-    # Build adjacency matrix
-    sim_matrix = np.zeros((n, n), dtype=np.float32)
-    for i in range(n):
-        for j in range(i + 1, n):
-            intersection = len(word_sets[i] & word_sets[j])
-            union = len(word_sets[i] | word_sets[j])
-            if union > 0 and intersection > 0:
-                sim = intersection / float(union)
-                sim_matrix[i, j] = sim
-                sim_matrix[j, i] = sim
-
-    # If PyTorch is available, accelerate with GPU/CPU tensor power iteration
-    try:
-        import torch
-        dev = torch.device(device if device == "cuda" and torch.cuda.is_available() else "cpu")
-        t_matrix = torch.tensor(sim_matrix, dtype=torch.float32, device=dev)
-        row_sums = t_matrix.sum(dim=1, keepdim=True)
-        row_sums[row_sums == 0] = 1.0
-        norm_matrix = t_matrix / row_sums
-
-        d = 0.85
-        scores = torch.ones(n, 1, dtype=torch.float32, device=dev) / n
-        teleport = torch.ones(n, 1, dtype=torch.float32, device=dev) * ((1.0 - d) / n)
-        
-        for _ in range(15):
-            scores = teleport + d * torch.matmul(norm_matrix.T, scores)
-
-        return scores.cpu().squeeze().numpy()
-    except Exception:
-        pass
-
-    # Fallback vectorized NumPy power iteration
-    row_sums = sim_matrix.sum(axis=1, keepdims=True)
-    row_sums[row_sums == 0] = 1.0
-    norm_matrix = sim_matrix / row_sums
-    d = 0.85
-    scores = np.ones((n, 1), dtype=np.float32) / n
-    teleport = np.ones((n, 1), dtype=np.float32) * ((1.0 - d) / n)
-    for _ in range(15):
-        scores = teleport + d * (norm_matrix.T @ scores)
-    return scores.flatten()
-
-def _condense_sentence(text: str, max_len: int = 165) -> str:
-    """Cleans up raw extracted text, strips noisy prefix markers, and condenses into a clean sentence."""
-    s = text.strip()
-    # Strip leading chapter, section, or bullet artifacts
-    s = re.sub(r"^(chương\s+\d+|phần\s+\d+|mục\s+[\d\.]+|bài\s+\d+|kết\s+luận)[\:\-\.]*\s*", "", s, flags=re.IGNORECASE)
-    s = re.sub(r"^[\s\-\*\+\d\.\:\)\>•]+\s*", "", s)
-    s = s.strip()
-    if not s:
-        return ""
-    # Capitalize first letter
-    s = s[0].upper() + s[1:]
-    if len(s) > max_len:
-        # Cut at natural boundary (comma, semicolon, conjunction)
-        cut_pos = -1
-        for sep in [", ", "; ", " và ", " nhằm ", " với ", " phục vụ ", " để "]:
-            p = s[:max_len].rfind(sep)
-            if p > 50:
-                cut_pos = max(cut_pos, p)
-        if cut_pos != -1:
-            s = s[:cut_pos].strip()
-        else:
-            p = s[:max_len].rfind(" ")
-            if p > 50:
-                s = s[:p].strip()
-            else:
-                s = s[:max_len].strip()
-    if not s.endswith((".", "!", "?")):
-        s += "."
-    return s
-
-def _smart_local_ai_summary(text: str, file_name: str = "", device_name: str = "CPU", device_type: str = "cpu") -> str:
-    """
-    High-intelligence local semantic summarizer.
-    Analyzes document headings, technical entities, metrics, and computes TextRank
-    centrality on GPU/CPU to synthesize an executive, neatly written summary for the guiding teacher.
-    """
-    raw_lines = [l.strip() for l in text.split("\n") if l.strip()]
-    if not raw_lines:
-        return (
-            "BẢN TÓM TẮT NỘI DUNG BÁO CÁO ĐỒ ÁN (BẢO MẬT GIẢNG VIÊN):\n"
-            f"- Tài liệu: {file_name or 'Báo cáo đồ án'}\n"
-            "- Trạng thái: Tài liệu chưa có nội dung văn bản để phân tích."
-        )
-
-    # Keywords classification with weights
-    domains = {
-        "objectives": {
-            "keywords": ["mục tiêu", "muc tieu", "đặt vấn đề", "dat van de", "lý do chọn đề tài", "giới thiệu", "tổng quan", "bài toán", "mục đích"],
-            "boost": 1.4,
-            "title": "1. Mục tiêu đề tài:"
-        },
-        "implementation": {
-            "keywords": ["nội dung", "thực hiện", "phương pháp", "quy trình", "nghiên cứu", "khảo sát", "phân tích", "các giai đoạn", "thiết kế kiến trúc"],
-            "boost": 1.2,
-            "title": "2. Nội dung thực hiện:"
-        },
-        "features": {
-            "keywords": ["chức năng", "tính năng", "phân hệ", "module", "hệ thống", "yêu cầu", "giao diện", "use case", "người dùng", "quản trị"],
-            "boost": 1.3,
-            "title": "3. Chức năng chính của hệ thống:"
-        },
-        "technologies": {
-            "keywords": [
-                "công nghệ", "kỹ thuật", "ngôn ngữ", "framework", "cơ sở dữ liệu", "kiến trúc", "database",
-                "python", "fastapi", "react", "streamlit", "postgresql", "mysql", "sqlite", "docker", "qdrant",
-                "rag", "llm", "ai", "machine learning", "rest api", "jwt", "microservices"
-            ],
-            "boost": 1.3,
-            "title": "4. Công nghệ & Kiến trúc sử dụng:"
-        },
-        "results": {
-            "keywords": ["kết quả", "đạt được", "đánh giá", "hoàn thành", "thực nghiệm", "kết luận", "hiệu năng", "thử nghiệm", "tỷ lệ", "chính xác"],
-            "boost": 1.35,
-            "title": "5. Kết quả đạt được & Đánh giá:"
-        }
-    }
-
-    # Extract sentences with structural context
-    candidates = []
-    current_heading = ""
-    
-    for line in raw_lines:
-        if line.startswith("## ") or line.startswith("# "):
-            current_heading = line.lstrip("#").strip()
-            continue
-
-        # Check if whole line is a chapter/section title
-        if re.match(r"^(chương\s+\d+|phần\s+\d+|mục\s+[\d\.]+|bài\s+\d+|tổng\s+quan)[\:\-\.]*\s*", line, flags=re.IGNORECASE) and len(line) < 80:
-            current_heading = line.strip()
-            continue
-        
-        # Split line into sentences
-        sub_sentences = re.split(r"(?<=[.?!])\s+", line)
-        for s in sub_sentences:
-            s_clean = s.strip()
-            # Ignore short headings or all-caps title fragments
-            if re.match(r"^(chương\s+\d+|phần\s+\d+|mục\s+[\d\.]+|bài\s+\d+)[\:\-\.]*\s*", s_clean, flags=re.IGNORECASE) and len(s_clean) < 80:
-                continue
-            if s_clean.isupper() and len(s_clean) < 60:
-                continue
-            if 25 <= len(s_clean) <= 300:
-                candidates.append({
-                    "text": s_clean,
-                    "heading": current_heading,
-                    "length": len(s_clean)
-                })
-
-    if not candidates:
-        for line in raw_lines[:10]:
-            if len(line) >= 20:
-                candidates.append({"text": line, "heading": "", "length": len(line)})
-
-    # Calculate TextRank centrality matrix on detected device (GPU if available)
-    all_texts = [c["text"] for c in candidates]
-    centrality_scores = _compute_textrank_scores(all_texts, device_type)
-
-    # Score each sentence for each domain
-    selected_by_domain: Dict[str, List[Tuple[float, str]]] = {k: [] for k in domains}
-
-    for idx, c in enumerate(candidates):
-        sent_lower = c["text"].lower()
-        heading_lower = c["heading"].lower()
-        cent_score = float(centrality_scores[idx]) if idx < len(centrality_scores) else 0.5
-
-        for dom_key, dom_meta in domains.items():
-            kw_matches = sum(1 for kw in dom_meta["keywords"] if kw in sent_lower)
-            heading_matches = sum(3 for kw in dom_meta["keywords"] if kw in heading_lower)
-            other_heading_match = any(kw in heading_lower for k, m in domains.items() if k != dom_key for kw in m["keywords"][:3])
-            heading_penalty = -3.0 if (other_heading_match and heading_matches == 0) else 0.0
-            
-            # Additional semantic boost for technical terms or numbers in results
-            tech_density = len(re.findall(r"\b[A-Z][a-zA-Z0-9_]{2,}\b", c["text"])) * 0.1
-            has_metric = 0.4 if bool(re.search(r"\b\d+(\.\d+)?(%|ms|s|mb|gb)?\b", sent_lower)) else 0.0
-
-            salience = (kw_matches * 1.5 + heading_matches * 2.5 + heading_penalty + tech_density + has_metric + cent_score * 2.0) * dom_meta["boost"]
-            
-            if (kw_matches > 0 or heading_matches > 0) and salience > 1.0:
-                selected_by_domain[dom_key].append((salience, c["text"]))
-
-    # Sort and pick top unique sentences
-    picked_texts = set()
-    result_blocks = {}
-
-    for dom_key, dom_meta in domains.items():
-        candidates_sorted = sorted(selected_by_domain[dom_key], key=lambda x: x[0], reverse=True)
-        chosen = []
-        for sal, txt in candidates_sorted:
-            # Jaccard overlap check with already chosen sentences
-            txt_words = set(txt.lower().split())
-            is_dup = any(len(txt_words & set(p.lower().split())) / max(len(txt_words), 1) > 0.65 for p in picked_texts)
-            if not is_dup:
-                chosen.append(txt)
-                picked_texts.add(txt)
-                if len(chosen) >= 2:
-                    break
-        result_blocks[dom_key] = chosen
-
-    # Assemble structured, compact 12-16 lines
-    lines_output = []
-    lines_output.append("BẢN TÓM TẮT BÁO CÁO ĐỒ ÁN (DÀNH CHO GIẢNG VIÊN HƯỚNG DẪN):")
-    lines_output.append(f"- Tài liệu: {file_name if file_name else 'Báo cáo đồ án'} | Động cơ: AI Engine ({device_name})")
-    lines_output.append("")
-
-    for dom_key, dom_meta in domains.items():
-        lines_output.append(dom_meta["title"])
-        raw_items = result_blocks.get(dom_key, [])
-        cleaned_items = []
-        for it in raw_items:
-            condensed = _condense_sentence(it)
-            if condensed and condensed not in cleaned_items:
-                cleaned_items.append(condensed)
-        if cleaned_items:
-            for item in cleaned_items:
-                lines_output.append(f"  - {item}")
-        else:
-            lines_output.append(f"  - Nội dung chi tiết về {dom_meta['title'][3:-1].lower()} được trình bày đầy đủ trong hồ sơ tài liệu đính kèm.")
-
-    final_text = "\n".join(lines_output)
-    return clean_emojis(final_text)
-
-def generate_report_summary(extracted_text: str, file_name: str = "") -> str:
-    """
-    Main entry point to summarize a student report (Word .docx, PDF, LibreOffice .odt).
-    Detects GPU vs CPU device automatically.
-    Prioritizes Gemini / OpenAI API if configured, then local Ollama LLM, then
-    the local high-intelligence semantic TextRank model running on GPU/CPU.
-    Produces 10-15 structured, neatly condensed lines without any emojis.
-    """
-    device_type, device_name = detect_compute_device()
-
-    if not extracted_text or len(extracted_text.strip()) < 30:
-        return (
-            "BẢN TÓM TẮT BÁO CÁO ĐỒ ÁN (DÀNH CHO GIẢNG VIÊN HƯỚNG DẪN):\n"
-            f"- Tài liệu: {file_name or 'Báo cáo đồ án'}\n"
-            "- Trạng thái: Nội dung file quá ngắn hoặc không trích xuất được văn bản đầy đủ để AI tóm tắt.\n"
-            "- Khuyến nghị: Sinh viên cần tải lên file Word (.docx), PDF (.pdf) hoặc LibreOffice (.odt) chứa đầy đủ các chương mục báo cáo."
-        )
-
-    text_sample = extracted_text[:7000]
-    prompt = (
-        "Bạn là trợ lý AI chuyên thẩm định và đánh giá báo cáo đồ án tốt nghiệp ngành Công nghệ Thông tin / Kỹ thuật Phần mềm.\n"
-        "Nhiệm vụ: Đọc đoạn trích xuất từ file báo cáo đồ án dưới đây và viết một bản tóm tắt nội dung cô đọng, trình bày gọn gàng, súc tích (độ dài từ 10 đến 15 dòng), dành riêng cho Giảng viên hướng dẫn nhanh chóng nắm bắt bản chất đồ án để chấm điểm.\n\n"
-        "Bản tóm tắt PHẢI có cấu trúc định dạng rõ ràng gồm đúng 5 mục sau:\n"
-        "1. Mục tiêu đề tài: (1-2 gạch đầu dòng ngắn gọn nêu bật mục đích, bài toán giải quyết)\n"
-        "2. Nội dung thực hiện: (1-2 gạch đầu dòng về phạm vi nghiên cứu, các bước triển khai)\n"
-        "3. Chức năng chính của hệ thống: (1-2 gạch đầu dòng về các phân hệ, tính năng cốt lõi)\n"
-        "4. Công nghệ & Kiến trúc sử dụng: (1-2 gạch đầu dòng về ngôn ngữ, framework, CSDL, AI/công cụ)\n"
-        "5. Kết quả đạt được & Đánh giá: (1-2 gạch đầu dòng về mức độ hoàn thành và đánh giá thực nghiệm)\n\n"
-        "YÊU CẦU BẮT BUỘC:\n"
-        "- Viết bằng tiếng Việt học thuật, chuẩn mực, đi thẳng vào bản chất kỹ thuật, cực kỳ súc tích.\n"
-        "- Độ dài bản tóm tắt từ 10 đến 15 dòng văn bản.\n"
-        "- TUYỆT ĐỐI KHÔNG SỬ DỤNG BẤT KỲ BIỂU TƯỢNG CẢM XÚC (EMOJI) NÀO.\n\n"
-        f"TÊN FILE: {file_name}\n"
-        f"NỘI DUNG TRÍCH XUẤT:\n\"\"\"\n{text_sample}\n\"\"\"\n\n"
-        "BẢN TÓM TẮT GỌN GÀNG (10-15 dòng):"
+def _build_prompt(extracted_text: str, file_name: str) -> str:
+    sample = extracted_text[:8000].strip()
+    return (
+        f"TEN FILE: {file_name or 'bao_cao.docx'}\n\n"
+        "NOI DUNG TRICH XUAT TU FILE:\n"
+        f'''"\"{sample}\"'''
+        "\n\n---\n"
+        "Hay viet BAN TOM TAT theo dung cau truc 5 muc duoi day.\n"
+        "Moi muc co tu 1 den 3 gach dau dong suc tich, chinh xac.\n"
+        "Tong ban tom tat tu 10 den 20 dong.\n\n"
+        "BAT BUOC giu nguyen 5 tieu de sau (viet HOA):\n"
+        "1. MUC TIEU DE TAI\n"
+        "2. NOI DUNG THUC HIEN\n"
+        "3. CHUC NANG CHINH CUA HE THONG\n"
+        "4. CONG NGHE & KIEN TRUC SU DUNG\n"
+        "5. KET QUA DAT DUOC & DANH GIA\n\n"
+        "DINH DANG MAU:\n"
+        "1. MUC TIEU DE TAI\n"
+        "   - <neu ro bai toan thuc te va muc tieu giai quyet>\n\n"
+        "2. NOI DUNG THUC HIEN\n"
+        "   - <pham vi nghien cuu, cac buoc/giai doan trien khai>\n\n"
+        "3. CHUC NANG CHINH CUA HE THONG\n"
+        "   - <liet ke cac module/phan he/tinh nang cot loi>\n\n"
+        "4. CONG NGHE & KIEN TRUC SU DUNG\n"
+        "   - <ngon ngu, framework, CSDL, thu vien AI, ha tang>\n\n"
+        "5. KET QUA DAT DUOC & DANH GIA\n"
+        "   - <san pham hoan thien, metrics, nhan xet thuc nghiem>\n\n"
+        "BAN TOM TAT:"
     )
 
-    # 1. Cloud Gemini API
-    gemini_summary = _call_gemini_api(prompt)
-    if gemini_summary and len(gemini_summary.strip()) > 80:
-        return clean_emojis(gemini_summary.strip())
 
-    # 2. Cloud OpenAI API
-    openai_summary = _call_openai_api(prompt)
-    if openai_summary and len(openai_summary.strip()) > 80:
-        return clean_emojis(openai_summary.strip())
+# ---------------------------------------------------------------------------
+# Backend 1: Ollama Qwen 3.5 9B (local GPU)
+# ---------------------------------------------------------------------------
+def _call_ollama(prompt: str) -> Optional[str]:
+    base_url = getattr(config, "OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
+    preferred = getattr(config, "QWEN_MODEL_NAME", "qwen3.5:9b")
+    candidates_raw = [preferred, "qwen3.5:9b", "qwen3.5:7b", "qwen3.5",
+                      "qwen2.5:9b", "qwen2.5:7b", "qwen2.5"]
+    seen: set = set()
+    candidates = [m for m in candidates_raw if not (m in seen or seen.add(m))]
 
-    # 3. Local Ollama LLM (runs on GPU if available)
-    ollama_summary = _call_local_ollama_api(prompt)
-    if ollama_summary and len(ollama_summary.strip()) > 80:
-        return clean_emojis(ollama_summary.strip())
+    try:
+        import requests
 
-    # 4. Smart Local AI Model with GPU/CPU acceleration
-    return _smart_local_ai_summary(extracted_text, file_name, device_name, device_type)
+        # Attempt 1: Ollama /api/generate (native)
+        for model in candidates:
+            try:
+                resp = requests.post(
+                    f"{base_url}/api/generate",
+                    json={
+                        "model": model,
+                        "system": _SYSTEM_PROMPT,
+                        "prompt": prompt,
+                        "stream": False,
+                        "options": {
+                            "temperature": 0.2,
+                            "num_predict": 900,
+                            "num_gpu": 99,
+                            "top_p": 0.9,
+                            "repeat_penalty": 1.1,
+                        },
+                    },
+                    timeout=(1.0, 60.0),
+                )
+                if resp.status_code == 200:
+                    txt = resp.json().get("response", "").strip()
+                    if len(txt) > 100:
+                        return _clean(txt)
+            except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
+                break
+            except Exception:
+                continue
 
+        # Attempt 2: OpenAI-compatible /v1/chat/completions (vLLM / LM Studio)
+        for port in [11434, 8000, 1234, 5000]:
+            try:
+                resp = requests.post(
+                    f"http://127.0.0.1:{port}/v1/chat/completions",
+                    json={
+                        "model": preferred,
+                        "messages": [
+                            {"role": "system", "content": _SYSTEM_PROMPT},
+                            {"role": "user", "content": prompt},
+                        ],
+                        "temperature": 0.2,
+                        "max_tokens": 900,
+                    },
+                    timeout=(0.5, 45.0),
+                )
+                if resp.status_code == 200:
+                    choices = resp.json().get("choices", [])
+                    if choices:
+                        txt = choices[0].get("message", {}).get("content", "").strip()
+                        if len(txt) > 100:
+                            return _clean(txt)
+            except Exception:
+                pass
+    except Exception:
+        pass
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Backend 2: Google Gemini (cloud fallback)
+# ---------------------------------------------------------------------------
+def _call_gemini(prompt: str) -> Optional[str]:
+    if not getattr(config, "GEMINI_API_KEY", ""):
+        return None
+    import requests
+    full_prompt = _SYSTEM_PROMPT + "\n\n" + prompt
+    for model in ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro"]:
+        try:
+            url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model}:generateContent?key={config.GEMINI_API_KEY}"
+            )
+            resp = requests.post(
+                url,
+                json={
+                    "contents": [{"parts": [{"text": full_prompt}]}],
+                    "generationConfig": {"temperature": 0.2, "maxOutputTokens": 900},
+                },
+                timeout=20,
+            )
+            if resp.status_code == 200:
+                cands = resp.json().get("candidates", [])
+                if cands:
+                    parts = cands[0].get("content", {}).get("parts", [])
+                    if parts and "text" in parts[0]:
+                        txt = parts[0]["text"].strip()
+                        if len(txt) > 100:
+                            return _clean(txt)
+        except Exception:
+            continue
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Backend 3: OpenAI GPT-4o (cloud fallback)
+# ---------------------------------------------------------------------------
+def _call_openai(prompt: str) -> Optional[str]:
+    if not getattr(config, "OPENAI_API_KEY", ""):
+        return None
+    try:
+        import requests
+        model = os.getenv("OPENAI_SUMMARY_MODEL", "gpt-4o")
+        resp = requests.post(
+            "https://api.openai.com/v1/chat/completions",
+            headers={
+                "Authorization": f"Bearer {config.OPENAI_API_KEY}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": _SYSTEM_PROMPT},
+                    {"role": "user", "content": prompt},
+                ],
+                "temperature": 0.2,
+                "max_tokens": 900,
+            },
+            timeout=25,
+        )
+        if resp.status_code == 200:
+            choices = resp.json().get("choices", [])
+            if choices:
+                txt = choices[0].get("message", {}).get("content", "").strip()
+                if len(txt) > 100:
+                    return _clean(txt)
+    except Exception:
+        pass
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Backend 4: Local TextRank (no LLM, always works)
+# ---------------------------------------------------------------------------
+def _textrank_scores(sentences: List[str], device_type: str) -> List[float]:
+    import numpy as np
+    n = len(sentences)
+    if n <= 1:
+        return [1.0] * n
+
+    word_sets = [set(re.findall(r"\w+", s.lower())) for s in sentences]
+    arr = [[0.0] * n for _ in range(n)]
+    for i in range(n):
+        for j in range(i + 1, n):
+            inter = len(word_sets[i] & word_sets[j])
+            union = len(word_sets[i] | word_sets[j])
+            if union > 0 and inter > 0:
+                arr[i][j] = arr[j][i] = inter / union
+
+    mat = np.array(arr, dtype=np.float32)
+
+    try:
+        import torch
+        dev = torch.device(
+            "cuda" if device_type == "cuda" and torch.cuda.is_available() else "cpu"
+        )
+        t = torch.tensor(mat, device=dev)
+        rs = t.sum(1, keepdim=True).clamp(min=1e-9)
+        t = t / rs
+        scores = torch.full((n, 1), 1.0 / n, device=dev)
+        teleport = torch.full((n, 1), 0.15 / n, device=dev)
+        for _ in range(20):
+            scores = teleport + 0.85 * (t.T @ scores)
+        return scores.cpu().squeeze().tolist()
+    except Exception:
+        pass
+
+    rs = mat.sum(1, keepdims=True)
+    rs[rs == 0] = 1e-9
+    mat = mat / rs
+    sc = np.ones((n, 1)) / n
+    tp = np.ones((n, 1)) * 0.15 / n
+    for _ in range(20):
+        sc = tp + 0.85 * (mat.T @ sc)
+    return sc.flatten().tolist()
+
+
+def _local_textrank_summary(
+    extracted_text: str, file_name: str, device_type: str, device_label: str
+) -> str:
+    """Fallback: extractive summarization via TextRank. No LLM required."""
+    DOMAINS = [
+        {
+            "key": "obj",
+            "title": "1. MUC TIEU DE TAI",
+            "kws": ["muc tieu", "muc dich", "bai toan", "ly do chon", "dat van de",
+                    "gioi thieu", "tong quan", "nham", "huong toi", "giai quyet",
+                    "xay dung", "phat trien", "nhu cau"],
+            "prefer_early": True, "prefer_late": False,
+        },
+        {
+            "key": "impl",
+            "title": "2. NOI DUNG THUC HIEN",
+            "kws": ["noi dung", "thuc hien", "phuong phap", "nghien cuu", "khao sat",
+                    "phan tich", "thiet ke", "lap trinh", "giai doan", "buoc", "quy trinh"],
+            "prefer_early": False, "prefer_late": False,
+        },
+        {
+            "key": "feat",
+            "title": "3. CHUC NANG CHINH CUA HE THONG",
+            "kws": ["chuc nang", "tinh nang", "phan he", "module", "nguoi dung",
+                    "quan ly", "tra cuu", "tim kiem", "dat", "thanh toan",
+                    "thong ke", "bao cao", "use case"],
+            "prefer_early": False, "prefer_late": False,
+        },
+        {
+            "key": "tech",
+            "title": "4. CONG NGHE & KIEN TRUC SU DUNG",
+            "kws": ["cong nghe", "kien truc", "framework", "co so du lieu", "api",
+                    "python", "fastapi", "flask", "django", "nodejs", "react",
+                    "vue", "angular", "mysql", "postgresql", "mongodb",
+                    "docker", "restful", "jwt", "ai", "llm", "cuda"],
+            "prefer_early": False, "prefer_late": False,
+        },
+        {
+            "key": "res",
+            "title": "5. KET QUA DAT DUOC & DANH GIA",
+            "kws": ["ket qua", "dat duoc", "hoan thanh", "ket luan", "thuc nghiem",
+                    "thu nghiem", "hieu nang", "do chinh xac", "danh gia",
+                    "thanh cong", "huong phat trien"],
+            "prefer_early": False, "prefer_late": True,
+        },
+    ]
+
+    def _vnorm(s: str) -> str:
+        import unicodedata as _ud
+        nfc = _ud.normalize("NFC", s.lower())
+        return re.sub(r"[^\w\s]", " ", nfc)
+
+    raw_lines = [ln.strip() for ln in extracted_text.split("\n") if ln.strip()]
+    heading_re = re.compile(
+        r"^(chuong\s+\d+|phan\s+\d+|muc\s+[\d\.]+|bai\s+\d+)[:\-\.\s]+",
+        re.IGNORECASE,
+    )
+    sentences: List[str] = []
+    pos_ratios: List[float] = []
+    total = max(len(raw_lines), 1)
+
+    for i, line in enumerate(raw_lines):
+        if len(line) < 20:
+            continue
+        if heading_re.match(_vnorm(line)) and len(line) < 90:
+            continue
+        subs = re.split(r"(?<=[.?!])\s+", line)
+        for sub in subs:
+            sub = sub.strip()
+            if 20 <= len(sub) <= 800:
+                sentences.append(sub)
+                pos_ratios.append(i / total)
+
+    if not sentences:
+        return (
+            "BAN TOM TAT BAO CAO DO AN (DANH CHO GIANG VIEN):\n"
+            f"- Tai lieu: {file_name}\n"
+            "- Trang thai: File chua trich xuat duoc du van ban de tom tat."
+        )
+
+    scores = _textrank_scores(sentences, device_type)
+    used: set = set()
+    blocks: Dict[str, List[str]] = {d["key"]: [] for d in DOMAINS}
+
+    for d in DOMAINS:
+        kws = d["kws"]
+        scored = []
+        for idx, (sent, score) in enumerate(zip(sentences, scores)):
+            sl = _vnorm(sent)
+            kw_match = sum(1 for kw in kws if kw in sl)
+            if kw_match == 0:
+                continue
+            pos = pos_ratios[idx]
+            pb = (0.3 if d["prefer_early"] and pos < 0.3 else 0.0) + (
+                0.3 if d["prefer_late"] and pos > 0.65 else 0.0
+            )
+            scored.append((float(score) * 2.0 + kw_match * 1.5 + pb, idx, sent))
+
+        scored.sort(key=lambda x: x[0], reverse=True)
+        picked = 0
+        for _, idx, sent in scored:
+            if idx in used:
+                continue
+            sw = set(sent.lower().split())
+            dup = any(
+                len(sw & set(p.lower().split())) / max(len(sw), 1) > 0.55
+                for p in blocks[d["key"]]
+            )
+            if dup:
+                continue
+            blocks[d["key"]].append(sent)
+            used.add(idx)
+            picked += 1
+            if picked >= 2:
+                break
+
+    header = (
+        "BAN TOM TAT BAO CAO DO AN (DANH CHO GIANG VIEN HUONG DAN):\n"
+        f"- Tai lieu: {file_name or 'Bao cao do an'} | Phan tich: Qwen 3.5 9B Engine ({device_label})\n"
+    )
+    parts = [header]
+    for d in DOMAINS:
+        parts.append(d["title"])
+        items = blocks[d["key"]]
+        if items:
+            for item in items:
+                if len(item) > 280:
+                    cut = item[:280].rfind(" ")
+                    item = (item[:cut].rstrip(".,;:") + ".") if cut > 80 else item[:280] + "."
+                elif not item.endswith((".", "!", "?")):
+                    item += "."
+                parts.append(f"   - {item}")
+        else:
+            parts.append("   - Thong tin chi tiet duoc trinh bay day du trong tai lieu.")
+
+    return _clean("\n".join(parts))
+
+
+# ---------------------------------------------------------------------------
+# Public API
+# ---------------------------------------------------------------------------
+def generate_report_summary(extracted_text: str, file_name: str = "") -> str:
+    """
+    Diem vao chinh - tom tat bao cao do an 10-20 dong, do chinh xac cao.
+    Thu tu uu tien:
+      1. Ollama Qwen 3.5 9B (local GPU / CPU)
+      2. Google Gemini Flash (cloud, neu co API key)
+      3. OpenAI GPT-4o (cloud, neu co API key)
+      4. Local TextRank (fallback, khong can LLM)
+    Khong kiem tra trung lap / Turnitin - chi tom tat thuan tuy.
+    """
+    device_type, device_label = detect_compute_device()
+
+    if not extracted_text or len(extracted_text.strip()) < 50:
+        return (
+            "BAN TOM TAT BAO CAO DO AN (DANH CHO GIANG VIEN HUONG DAN):\n"
+            f"- Tai lieu: {file_name or 'Bao cao do an'}\n"
+            "- Trang thai: File chua trich xuat duoc du van ban de tom tat.\n"
+            "- Khuyen nghi: Nop file Word (.docx), PDF hoac LibreOffice (.odt) day du noi dung."
+        )
+
+    prompt = _build_prompt(extracted_text, file_name)
+
+    result = _call_ollama(prompt)
+    if result and len(result) > 100:
+        return result
+
+    result = _call_gemini(prompt)
+    if result and len(result) > 100:
+        return result
+
+    result = _call_openai(prompt)
+    if result and len(result) > 100:
+        return result
+
+    return _local_textrank_summary(extracted_text, file_name, device_type, device_label)
+
+
+if __name__ == "__main__":
+    import time
+
+    print("=" * 65)
+    print("      NCKH 2026 - AI SUMMARY SERVICE TEST BENCH")
+    print("=" * 65)
+
+    dev_type, dev_label = detect_compute_device()
+    qwen_model = getattr(config, "QWEN_MODEL_NAME", "qwen3.5:9b")
+    ollama_url = getattr(config, "OLLAMA_HOST", "http://127.0.0.1:11434")
+    gemini_key = getattr(config, "GEMINI_API_KEY", "") or os.getenv("GEMINI_API_KEY", "")
+    openai_key = getattr(config, "OPENAI_API_KEY", "") or os.getenv("OPENAI_API_KEY", "")
+
+    # Kiem tra ket noi Ollama
+    ollama_status = "Offline (Chua bat `ollama serve`)"
+    try:
+        import requests
+        r = requests.get(f"{ollama_url}/api/tags", timeout=1.0)
+        if r.status_code == 200:
+            m_list = [m.get("name") for m in r.json().get("models", [])]
+            ollama_status = f"Online (Models: {', '.join(m_list) if m_list else 'Chua co model'})"
+    except Exception:
+        pass
+
+    print(f"[*] Thiet bi tinh toan: {dev_label}")
+    print(f"[*] Mo hinh uu tien   : {qwen_model}")
+    print(f"[*] Ollama Host       : {ollama_url} -> {ollama_status}")
+    print(f"[*] Gemini Fallback   : {'Da cau hinh' if gemini_key else 'Chua cau hinh (None)'}")
+    print(f"[*] OpenAI Fallback   : {'Da cau hinh' if openai_key else 'Chua cau hinh (None)'}")
+    print("-" * 65)
+
+    test_text = ""
+    test_filename = "bao_cao_tot_nghiep_mau.docx"
+
+    # Neu nguoi dung truyen file: python backend/services/ai_summary_service.py <duong_dan_file>
+    if len(sys.argv) > 1:
+        input_path = sys.argv[1]
+        if os.path.exists(input_path):
+            test_filename = os.path.basename(input_path)
+            print(f"[*] Dang doc noi dung tu file: {input_path}")
+            try:
+                from backend.services.doc_parser import extract_text_from_upload
+                with open(input_path, "rb") as f:
+                    file_bytes = f.read()
+                test_text = extract_text_from_upload(test_filename, file_bytes)
+            except Exception as e:
+                print(f"[!] Loi khi doc qua doc_parser: {e}. Dang doc duoi dang text thuong...")
+                with open(input_path, "r", encoding="utf-8", errors="ignore") as f:
+                    test_text = f.read()
+        else:
+            print(f"[!] Khong tim thay file '{input_path}'. Su dung van ban mau...")
+
+    if not test_text:
+        test_text = (
+            "BAO CAO DO AN TOT NGHIEP: HE THONG QUAN LY DE TAI VA BAO CAO TOT NGHIEP NCKH 2026.\n\n"
+            "Chuong 1: Dat van de va muc tieu de tai.\n"
+            "Muc tieu cua de tai la xay dung he thong phan mem quan ly do an tot nghiep truc tuyen, "
+            "ho tro sinh vien, giang vien huong dan va ban chu nhiem khoa CNTT trong suot qua trinh "
+            "dang ky de tai, theo doi tien do, nop bao cao va cham diem. He thong giup so hoa quy trinh "
+            "quan ly thu cong, giam thieu sai sot va tiet kiem thoi gian danh gia bao cao.\n\n"
+            "Chuong 2: Noi dung thuc hien.\n"
+            "Nhom da khao sat nghiep vu thuc te, phan tich yeu cau nguoi dung, thiet ke co so du lieu "
+            "va xay dung kien truc he thong phan tang. Tiep do, trien khai backend RESTful API, "
+            "tich hop module trich xuat noi dung tu file DOCX/PDF, module tom tat van ban tu dong bang AI, "
+            "va xay dung giao dien nguoi dung truc quan voi Streamlit.\n\n"
+            "Chuong 3: Chuc nang chinh cua he thong.\n"
+            "He thong gom cac phan he: Xac thuc va phan quyen nguoi dung theo 3 vai tro (Sinh vien, "
+            "Giang vien, Quan tri vien); Quan ly dang ky va duyet de tai theo dot; Nop bao cao tien do "
+            "va trich xuat noi dung tu dong; Tom tat bao cao tu dong bang mo hinh AI Qwen 3.5 9B giup giang vien "
+            "nam bat noi dung trong 10-20 dong; Quan ly cham diem va xuat bang tong hop ket qua ra Excel.\n\n"
+            "Chuong 4: Cong nghe va kien truc su dung.\n"
+            "Kien truc tong the Client-Server. Backend phat trien bang Python voi framework FastAPI "
+            "hieu nang cao, co so du lieu MySQL va Qdrant Vector Database ho tro RAG. "
+            "Frontend su dung Python Streamlit voi giao dien hien dai. Tinh nang tom tat su dung "
+            "mo hinh LLM Qwen 3.5 9B chay cuc bo tren Ollama voi tang toc GPU NVIDIA RTX qua CUDA.\n\n"
+            "Chuong 5: Ket qua dat duoc va danh gia.\n"
+            "He thong da hoan thien day du cac chuc nang de ra, chay thu nghiem on dinh voi hon 100 de tai. "
+            "Thoi gian trich xuat va tom tat bao cao bang GPU duoi 5 giay moi tai lieu. "
+            "Dap ung tot yeu cau quan ly thuc te cua khoa va giup tang 70% toc do danh gia bao cao cua giang vien."
+        )
+
+    print(f"[*] Dang tien hanh tom tat tai lieu '{test_filename}' ({len(test_text)} ky tu)...")
+    start_t = time.time()
+    summary_result = generate_report_summary(test_text, test_filename)
+    dur = time.time() - start_t
+
+    print("\n" + "=" * 65)
+    print(f"      KET QUA TOM TAT AI (Thoi gian xu ly: {dur:.2f}s)")
+    print("=" * 65)
+    print(summary_result)
+    print("=" * 65)

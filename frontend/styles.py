@@ -164,8 +164,18 @@ def apply_custom_styles():
         }
 
         /* -------------------------------------------------------------
-           6. AI Executive Summary Box
+           6. AI Executive Summary Box - Premium Redesign
            ------------------------------------------------------------- */
+        .ai-summary-container {
+            background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+            border: 1px solid #cbd5e1;
+            border-radius: 14px;
+            padding: 1.5rem 1.65rem;
+            margin: 1.2rem 0;
+            box-shadow: 0 4px 18px -2px rgba(15, 23, 42, 0.06);
+            position: relative;
+        }
+
         .ai-summary-box {
             background: #f8fafc;
             border: 1px solid #cbd5e1;
@@ -181,17 +191,72 @@ def apply_custom_styles():
             display: flex;
             align-items: center;
             justify-content: space-between;
-            margin-bottom: 0.95rem;
-            padding-bottom: 0.7rem;
+            margin-bottom: 1.1rem;
+            padding-bottom: 0.85rem;
             border-bottom: 1px solid #e2e8f0;
+            flex-wrap: wrap;
+            gap: 0.5rem;
         }
 
         .ai-summary-title {
-            font-size: 0.98rem;
-            font-weight: 750;
-            color: #1e3a8a;
-            text-transform: uppercase;
-            letter-spacing: 0.03em;
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            letter-spacing: -0.01em;
+        }
+
+        .ai-summary-meta {
+            font-size: 0.82rem;
+            color: #64748b;
+            margin-top: 0.2rem;
+        }
+
+        .ai-summary-badges {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .ai-badge-model {
+            background: #ecfdf5;
+            color: #047857;
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 0.3rem 0.75rem;
+            border-radius: 20px;
+            border: 1px solid #a7f3d0;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .ai-pulse-dot {
+            width: 7px;
+            height: 7px;
+            background-color: #10b981;
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: 0 0 0 rgba(16, 185, 129, 0.4);
+            animation: pulse-green 2s infinite;
+        }
+
+        @keyframes pulse-green {
+            0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        .ai-badge-secure {
+            background: #eff6ff;
+            color: #1d4ed8;
+            font-size: 0.76rem;
+            font-weight: 650;
+            padding: 0.3rem 0.7rem;
+            border-radius: 20px;
+            border: 1px solid #bfdbfe;
         }
 
         .ai-summary-badge {
@@ -211,6 +276,110 @@ def apply_custom_styles():
             color: #1e293b;
             white-space: pre-wrap;
             font-family: inherit;
+        }
+
+        .ai-summary-sections {
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+        }
+
+        .ai-section-card {
+            background: #ffffff;
+            border-radius: 10px;
+            padding: 0.95rem 1.15rem;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+            transition: all 0.2s ease;
+        }
+
+        .ai-section-card:hover {
+            border-color: #cbd5e1;
+            box-shadow: 0 3px 8px rgba(15, 23, 42, 0.05);
+            transform: translateY(-1px);
+        }
+
+        .ai-section-card.section-blue {
+            border-left: 4px solid #2563eb;
+            background: linear-gradient(90deg, #f8faff 0%, #ffffff 100%);
+        }
+
+        .ai-section-card.section-indigo {
+            border-left: 4px solid #6366f1;
+            background: linear-gradient(90deg, #fafaff 0%, #ffffff 100%);
+        }
+
+        .ai-section-card.section-purple {
+            border-left: 4px solid #8b5cf6;
+            background: linear-gradient(90deg, #fbfaff 0%, #ffffff 100%);
+        }
+
+        .ai-section-card.section-teal {
+            border-left: 4px solid #0d9488;
+            background: linear-gradient(90deg, #f7fdfc 0%, #ffffff 100%);
+        }
+
+        .ai-section-card.section-emerald {
+            border-left: 4px solid #059669;
+            background: linear-gradient(90deg, #f7fdf9 0%, #ffffff 100%);
+        }
+
+        .ai-section-header {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.92rem;
+            font-weight: 750;
+            color: #0f172a;
+            margin-bottom: 0.45rem;
+            letter-spacing: -0.01em;
+        }
+
+        .ai-section-content {
+            font-size: 0.915rem;
+            line-height: 1.65;
+            color: #334155;
+            padding-left: 0.2rem;
+        }
+
+        .ai-section-content ul {
+            margin: 0;
+            padding-left: 1.25rem;
+        }
+
+        .ai-section-content li {
+            margin-bottom: 0.35rem;
+        }
+
+        .ai-tech-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-top: 0.6rem;
+            padding-top: 0.5rem;
+            border-top: 1px dashed #e2e8f0;
+        }
+
+        .ai-tech-pill {
+            font-size: 0.76rem;
+            font-weight: 600;
+            padding: 0.18rem 0.55rem;
+            border-radius: 6px;
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #e2e8f0;
+            letter-spacing: 0.02em;
+        }
+
+        .ai-summary-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 1.1rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid #e2e8f0;
+            font-size: 0.8rem;
+            color: #64748b;
         }
 
         /* -------------------------------------------------------------
