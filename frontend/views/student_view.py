@@ -254,7 +254,7 @@ def render_student_view(user: dict):
                     st.write(f"Tập tin: `{uploaded_file.name}` ({round(len(file_bytes)/1024, 1)} KB)")
                 with col_up2:
                     if st.button("Xác nhận Nộp báo cáo", key=f"upload_btn_{st.session_state['_upload_counter']}", icon=":material/upload_file:", type="primary", use_container_width=True):
-                        with st.spinner("Đang xử lý tệp tin và kiểm tra Turnitin..."):
+                        with st.spinner("Đang tải lên và lưu trữ tệp báo cáo..."):
                             ok, res = api_client.upload_report(
                                 topic_id=my_topic["id"],
                                 student_id=student_id,
@@ -267,11 +267,7 @@ def render_student_view(user: dict):
                                 st.session_state["_upload_counter"] += 1
                                 # Stay on Tab 2 after rerun
                                 st.session_state["_active_tab"] = "Đề tài của tôi & Báo cáo"
-                                sim = res.get("similarityScore", 0.0)
-                                if sim > 30.0:
-                                    st.session_state["_upload_msg"] = ("warning", f"Nộp thành công! Cảnh báo trùng lặp Turnitin: {sim:.1f}%")
-                                else:
-                                    st.session_state["_upload_msg"] = ("success", f"Nộp báo cáo thành công! Điểm tương đồng Turnitin: {sim:.1f}% (Đạt tiêu chuẩn)")
+                                st.session_state["_upload_msg"] = ("success", f"Nộp báo cáo thành công! Tệp tin '{uploaded_file.name}' đã được gửi đến Giảng viên hướng dẫn.")
                                 st.rerun()
                             else:
                                 st.error(f"Lỗi tải lên: {res}")

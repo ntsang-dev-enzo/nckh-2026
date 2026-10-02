@@ -209,33 +209,33 @@ def parse_summary_into_sections(raw_text: str) -> Dict[str, Any]:
 def _build_inline_css() -> str:
     """Returns a <style> block with all AI summary CSS so cards render correctly
     even if apply_custom_styles() hasn't run yet (e.g. teacher rerun flows)."""
-    return """
-    <style>
-    .ai-summary-container{background:linear-gradient(180deg,#fff 0%,#f8fafc 100%);border:1px solid #cbd5e1;border-radius:14px;padding:1.5rem 1.65rem;margin:1.2rem 0;box-shadow:0 4px 18px -2px rgba(15,23,42,.06);font-family:'Plus Jakarta Sans','Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#0f172a;}
-    .ai-summary-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.1rem;padding-bottom:.85rem;border-bottom:1px solid #e2e8f0;flex-wrap:wrap;gap:.5rem;}
-    .ai-summary-title{font-size:1.05rem;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:.5rem;letter-spacing:-.01em;}
-    .ai-summary-meta{font-size:.82rem;color:#64748b;margin-top:.2rem;}
-    .ai-summary-badges{display:flex;align-items:center;gap:.5rem;}
-    .ai-badge-model{background:#ecfdf5;color:#047857;font-size:.78rem;font-weight:700;padding:.3rem .75rem;border-radius:20px;border:1px solid #a7f3d0;display:inline-flex;align-items:center;gap:.4rem;}
-    .ai-pulse-dot{width:7px;height:7px;background:#10b981;border-radius:50%;display:inline-block;animation:pulseg 2s infinite;}
-    @keyframes pulseg{0%{box-shadow:0 0 0 0 rgba(16,185,129,.7);}70%{box-shadow:0 0 0 6px rgba(16,185,129,0);}100%{box-shadow:0 0 0 0 rgba(16,185,129,0);}}
-    .ai-badge-secure{background:#eff6ff;color:#1d4ed8;font-size:.76rem;font-weight:650;padding:.3rem .7rem;border-radius:20px;border:1px solid #bfdbfe;}
-    .ai-summary-sections{display:flex;flex-direction:column;gap:.85rem;}
-    .ai-section-card{background:#fff;border-radius:10px;padding:.95rem 1.15rem;border:1px solid #e2e8f0;box-shadow:0 1px 3px rgba(15,23,42,.03);}
-    .ai-section-card.section-blue{border-left:4px solid #2563eb;background:linear-gradient(90deg,#f8faff,#fff);}
-    .ai-section-card.section-indigo{border-left:4px solid #6366f1;background:linear-gradient(90deg,#fafaff,#fff);}
-    .ai-section-card.section-purple{border-left:4px solid #8b5cf6;background:linear-gradient(90deg,#fbfaff,#fff);}
-    .ai-section-card.section-teal{border-left:4px solid #0d9488;background:linear-gradient(90deg,#f7fdfc,#fff);}
-    .ai-section-card.section-emerald{border-left:4px solid #059669;background:linear-gradient(90deg,#f7fdf9,#fff);}
-    .ai-section-header{display:flex;align-items:center;gap:.5rem;font-size:.92rem;font-weight:750;color:#0f172a;margin-bottom:.45rem;letter-spacing:-.01em;}
-    .ai-section-content{font-size:.915rem;line-height:1.65;color:#334155;padding-left:.2rem;}
-    .ai-section-content ul{margin:0;padding-left:1.25rem;}
-    .ai-section-content li{margin-bottom:.35rem;}
-    .ai-tech-pills{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem;padding-top:.5rem;border-top:1px dashed #e2e8f0;}
-    .ai-tech-pill{font-size:.76rem;font-weight:600;padding:.18rem .55rem;border-radius:6px;background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;letter-spacing:.02em;}
-    .ai-summary-footer{display:flex;align-items:center;justify-content:space-between;margin-top:1.1rem;padding-top:.75rem;border-top:1px solid #e2e8f0;font-size:.8rem;color:#64748b;}
-    </style>
-    """
+    return (
+        "<style>\n"
+        ".ai-summary-container{background:linear-gradient(180deg,#fff 0%,#f8fafc 100%);border:1px solid #cbd5e1;border-radius:14px;padding:1.5rem 1.65rem;margin:1.2rem 0;box-shadow:0 4px 18px -2px rgba(15,23,42,.06);font-family:'Plus Jakarta Sans','Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#0f172a;}\n"
+        ".ai-summary-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.1rem;padding-bottom:.85rem;border-bottom:1px solid #e2e8f0;flex-wrap:wrap;gap:.5rem;}\n"
+        ".ai-summary-title{font-size:1.05rem;font-weight:800;color:#0f172a;display:flex;align-items:center;gap:.5rem;letter-spacing:-.01em;}\n"
+        ".ai-summary-meta{font-size:.82rem;color:#64748b;margin-top:.2rem;}\n"
+        ".ai-summary-badges{display:flex;align-items:center;gap:.5rem;}\n"
+        ".ai-badge-model{background:#ecfdf5;color:#047857;font-size:.78rem;font-weight:700;padding:.3rem .75rem;border-radius:20px;border:1px solid #a7f3d0;display:inline-flex;align-items:center;gap:.4rem;}\n"
+        ".ai-pulse-dot{width:7px;height:7px;background:#10b981;border-radius:50%;display:inline-block;animation:pulseg 2s infinite;}\n"
+        "@keyframes pulseg{0%{box-shadow:0 0 0 0 rgba(16,185,129,.7);}70%{box-shadow:0 0 0 6px rgba(16,185,129,0);}100%{box-shadow:0 0 0 0 rgba(16,185,129,0);}}\n"
+        ".ai-badge-secure{background:#eff6ff;color:#1d4ed8;font-size:.76rem;font-weight:650;padding:.3rem .7rem;border-radius:20px;border:1px solid #bfdbfe;}\n"
+        ".ai-summary-sections{display:flex;flex-direction:column;gap:.85rem;}\n"
+        ".ai-section-card{background:#fff;border-radius:10px;padding:.95rem 1.15rem;border:1px solid #e2e8f0;box-shadow:0 1px 3px rgba(15,23,42,.03);}\n"
+        ".ai-section-card.section-blue{border-left:4px solid #2563eb;background:linear-gradient(90deg,#f8faff,#fff);}\n"
+        ".ai-section-card.section-indigo{border-left:4px solid #6366f1;background:linear-gradient(90deg,#fafaff,#fff);}\n"
+        ".ai-section-card.section-purple{border-left:4px solid #8b5cf6;background:linear-gradient(90deg,#fbfaff,#fff);}\n"
+        ".ai-section-card.section-teal{border-left:4px solid #0d9488;background:linear-gradient(90deg,#f7fdfc,#fff);}\n"
+        ".ai-section-card.section-emerald{border-left:4px solid #059669;background:linear-gradient(90deg,#f7fdf9,#fff);}\n"
+        ".ai-section-header{display:flex;align-items:center;gap:.5rem;font-size:.92rem;font-weight:750;color:#0f172a;margin-bottom:.45rem;letter-spacing:-.01em;}\n"
+        ".ai-section-content{font-size:.915rem;line-height:1.65;color:#334155;padding-left:.2rem;}\n"
+        ".ai-section-content ul{margin:0;padding-left:1.25rem;}\n"
+        ".ai-section-content li{margin-bottom:.35rem;}\n"
+        ".ai-tech-pills{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem;padding-top:.5rem;border-top:1px dashed #e2e8f0;}\n"
+        ".ai-tech-pill{font-size:.76rem;font-weight:600;padding:.18rem .55rem;border-radius:6px;background:#f1f5f9;color:#475569;border:1px solid #e2e8f0;letter-spacing:.02em;}\n"
+        ".ai-summary-footer{display:flex;align-items:center;justify-content:space-between;margin-top:1.1rem;padding-top:.75rem;border-top:1px solid #e2e8f0;font-size:.8rem;color:#64748b;}\n"
+        "</style>\n"
+    )
 
 def render_ai_summary_card(raw_summary: str, file_name: str = "", report_id: Optional[int] = None):
     """
@@ -251,33 +251,41 @@ def render_ai_summary_card(raw_summary: str, file_name: str = "", report_id: Opt
     doc_name = file_name or parsed["metadata"]["file_name"] or "Báo cáo đồ án tốt nghiệp"
     engine_name = parsed["metadata"]["engine"]
 
-    # If engine doesn't explicitly mention Qwen, promote Qwen 3.5 9B RTX branding
-    if "qwen" not in engine_name.lower():
-        engine_badge_text = "Qwen 3.5 9B (RTX CUDA)"
-    else:
+    if "qwen" in engine_name.lower():
         engine_badge_text = engine_name if "9b" in engine_name.lower() else "Qwen 3.5 9B (RTX 3060)"
+    elif "textrank" in engine_name.lower():
+        engine_badge_text = f"TextRank NLP ({engine_name})" if ("cuda" in engine_name.lower() or "cpu" in engine_name.lower()) else "TextRank NLP Engine"
+    elif "gemini" in engine_name.lower():
+        engine_badge_text = "Gemini Flash AI"
+    elif "openai" in engine_name.lower() or "gpt" in engine_name.lower():
+        engine_badge_text = "OpenAI GPT-4o"
+    else:
+        engine_badge_text = engine_name or "Qwen 3.5 9B (RTX CUDA)"
 
     # Fallback to styled box if sections could not be cleanly extracted
     if not sections:
-        safe_content = html.escape(raw_summary)
+        safe_content = html.escape(raw_summary).replace("\n", "<br>")
         _INLINE_CSS = _build_inline_css()
-        st.markdown(f"""{_INLINE_CSS}
-            <div class="ai-summary-container">
-                <div class="ai-summary-header">
-                    <div>
-                        <div class="ai-summary-title">
-                            <span>✨</span> BẢN TÓM TẮT BÁO CÁO ĐỒ ÁN
-                        </div>
-                        <div class="ai-summary-meta">Tài liệu: <b>{html.escape(doc_name)}</b></div>
-                    </div>
-                    <div class="ai-summary-badges">
-                        <span class="ai-badge-model"><span class="ai-pulse-dot"></span> {html.escape(engine_badge_text)}</span>
-                        <span class="ai-badge-secure">🔒 Bảo mật GV</span>
-                    </div>
-                </div>
-                <div class="ai-summary-body" style="font-size: 0.93rem; line-height: 1.7; color: #1e293b;">{safe_content}</div>
-            </div>
-        """, unsafe_allow_html=True)
+        fallback_html = (
+            _INLINE_CSS
+            + '<div class="ai-summary-container">'
+            + '<div class="ai-summary-header">'
+            + '<div>'
+            + '<div class="ai-summary-title"><span>✨</span> BẢN TÓM TẮT BÁO CÁO ĐỒ ÁN</div>'
+            + f'<div class="ai-summary-meta">Tài liệu: <b>{html.escape(doc_name)}</b> • Phân tích bởi <b>{html.escape(engine_badge_text)}</b></div>'
+            + '</div>'
+            + '<div class="ai-summary-badges">'
+            + f'<span class="ai-badge-model"><span class="ai-pulse-dot"></span> {html.escape(engine_badge_text)}</span>'
+            + '<span class="ai-badge-secure">🔒 Bảo mật GV</span>'
+            + '</div>'
+            + '</div>'
+            + f'<div class="ai-summary-body" style="font-size: 0.93rem; line-height: 1.7; color: #1e293b;">{safe_content}</div>'
+            + '</div>'
+        )
+        if hasattr(st, "html"):
+            st.html(fallback_html)
+        else:
+            st.markdown(fallback_html, unsafe_allow_html=True)
         return
 
     # Render Beautiful Structured HTML Component
@@ -297,46 +305,46 @@ def render_ai_summary_card(raw_summary: str, file_name: str = "", report_id: Opt
             pill_spans = "".join([f"<span class='ai-tech-pill'>{html.escape(t)}</span>" for t in tags])
             pills_html = f"<div class='ai-tech-pills'>{pill_spans}</div>"
 
-        card_html = f"""
-            <div class="ai-section-card {cfg['css_class']}">
-                <div class="ai-section-header">
-                    <span>{cfg['emoji_symbol']}</span>
-                    <span>{cfg['display_title']}</span>
-                </div>
-                <div class="ai-section-content">
-                    {content_html}
-                    {pills_html}
-                </div>
-            </div>
-        """
+        card_html = (
+            f'<div class="ai-section-card {cfg["css_class"]}">'
+            f'<div class="ai-section-header">'
+            f'<span>{cfg["emoji_symbol"]}</span>'
+            f'<span>{cfg["display_title"]}</span>'
+            f'</div>'
+            f'<div class="ai-section-content">'
+            f'{content_html}'
+            f'{pills_html}'
+            f'</div>'
+            f'</div>'
+        )
         sections_html.append(card_html)
 
-    # Build full component HTML with embedded critical CSS to ensure rendering
-    # even before Streamlit's apply_custom_styles() has injected the global CSS.
     all_sections_str = "\n".join(sections_html)
-    component_html = _build_inline_css() + f"""
-        <div class="ai-summary-container">
-            <div class="ai-summary-header">
-                <div>
-                    <div class="ai-summary-title">
-                        <span>✨</span> BẢN TÓM TẮT ĐỒ ÁN TỐT NGHIỆP
-                    </div>
-                    <div class="ai-summary-meta">Tài liệu: <b>{html.escape(doc_name)}</b> • Phân tích bởi Qwen 3.5 9B trên card đồ họa NVIDIA RTX 3060 (CUDA)</div>
-                </div>
-                <div class="ai-summary-badges">
-                    <span class="ai-badge-model"><span class="ai-pulse-dot"></span> {html.escape(engine_badge_text)}</span>
-                    <span class="ai-badge-secure">🔒 Bảo mật GV</span>
-                </div>
-            </div>
-            <div class="ai-summary-sections">
-                {all_sections_str}
-            </div>
-            <div class="ai-summary-footer">
-                <span>⚡ Bản tóm tắt súc tích, phục vụ Giảng viên hướng dẫn chấm điểm &amp; thẩm định đồ án</span>
-                <span>Chuẩn format 5 mục • Không emoji trong văn bản</span>
-            </div>
-        </div>
-    """
+    component_html = (
+        _build_inline_css()
+        + '<div class="ai-summary-container">'
+        + '<div class="ai-summary-header">'
+        + '<div>'
+        + '<div class="ai-summary-title"><span>✨</span> BẢN TÓM TẮT ĐỒ ÁN TỐT NGHIỆP</div>'
+        + f'<div class="ai-summary-meta">Tài liệu: <b>{html.escape(doc_name)}</b> • Phân tích bởi <b>{html.escape(engine_badge_text)}</b></div>'
+        + '</div>'
+        + '<div class="ai-summary-badges">'
+        + f'<span class="ai-badge-model"><span class="ai-pulse-dot"></span> {html.escape(engine_badge_text)}</span>'
+        + '<span class="ai-badge-secure">🔒 Bảo mật GV</span>'
+        + '</div>'
+        + '</div>'
+        + '<div class="ai-summary-sections">'
+        + all_sections_str
+        + '</div>'
+        + '<div class="ai-summary-footer">'
+        + '<span>⚡ Bản tóm tắt súc tích, phục vụ Giảng viên hướng dẫn chấm điểm &amp; thẩm định đồ án</span>'
+        + '<span>Chuẩn format 5 mục • Không emoji trong văn bản</span>'
+        + '</div>'
+        + '</div>'
+    )
 
-    st.markdown(component_html, unsafe_allow_html=True)
+    if hasattr(st, "html"):
+        st.html(component_html)
+    else:
+        st.markdown(component_html, unsafe_allow_html=True)
 

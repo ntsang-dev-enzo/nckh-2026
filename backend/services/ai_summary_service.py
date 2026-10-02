@@ -30,6 +30,10 @@ def _clean(text: str) -> str:
     return EMOJI_RE.sub("", unicodedata.normalize("NFC", text)).strip()
 
 
+# Alias for backward-compatibility and tests
+clean_emojis = _clean
+
+
 def detect_compute_device() -> Tuple[str, str]:
     """Returns (device_type, device_label)."""
     try:
@@ -48,40 +52,49 @@ def detect_compute_device() -> Tuple[str, str]:
 
 _SYSTEM_PROMPT = (
     "Ban la chuyen gia tham dinh bao cao do an tot nghiep nganh Cong nghe Thong tin / "
-    "Ky thuat Phan mem. Nhiem vu: doc noi dung bao cao va viet BAN TOM TAT CHUYEN NGHIEP, "
-    "CO DONG, CHINH XAC CAO danh cho Giang vien huong dan nam bat nhanh de cham diem. "
+    "Ky thuat Phan mem. Nhiem vu: doc ky noi dung bao cao va viet BAN TOM TAT CHI TIET, "
+    "CHUYEN NGHIEP, DIEN DAT DAY DU Y NGHIA VA BAN CHAT DE TAI danh cho Giang vien huong dan nam bat tuong tan de cham diem. "
+    "Trinh bay theo tung doan van hoac cac y phan tich sau, ro rang, du dai de dien dat tron ven noi dung "
+    "(moi muc phan tich day du tu 2 den 3 y ro rang, giai thich chi tiet bieu mau, kien truc, nghiep vu va cong nghe, "
+    "tuyet doi khong viet ngan cut lun hay so sai). "
     "TUYET DOI KHONG dung emoji. KHONG viet chung chung sao rong. "
     "Giu nguyen ten cong nghe, framework, module bang tieng Anh."
 )
 
 
 def _build_prompt(extracted_text: str, file_name: str) -> str:
-    sample = extracted_text[:8000].strip()
+    sample = extracted_text[:14000].strip()
     return (
         f"TEN FILE: {file_name or 'bao_cao.docx'}\n\n"
         "NOI DUNG TRICH XUAT TU FILE:\n"
         f'''"\"{sample}\"'''
         "\n\n---\n"
-        "Hay viet BAN TOM TAT theo dung cau truc 5 muc duoi day.\n"
-        "Moi muc co tu 1 den 3 gach dau dong suc tich, chinh xac.\n"
-        "Tong ban tom tat tu 10 den 20 dong.\n\n"
+        "Hay viet BAN TOM TAT BAO CAO DO AN CHI TIET theo dung cau truc 5 muc duoi day.\n"
+        "YEU CAU QUAN TRONG: Tom tat thanh cac doan van hoac cac y phan tich DU DAI DE DIEN DAT TRON VEN VA DAY DU Y "
+        "(moi muc trinh bay tu 2 den 3 y phan tich sau, giai thich ro rang bai toan, phuong phap, chuc nang, kien truc va ket qua, "
+        "tuyet doi khong viet ngan cut lun 1 cau).\n\n"
         "BAT BUOC giu nguyen 5 tieu de sau (viet HOA):\n"
-        "1. MUC TIEU DE TAI\n"
-        "2. NOI DUNG THUC HIEN\n"
-        "3. CHUC NANG CHINH CUA HE THONG\n"
-        "4. CONG NGHE & KIEN TRUC SU DUNG\n"
-        "5. KET QUA DAT DUOC & DANH GIA\n\n"
+        "1. MỤC TIÊU ĐỀ TÀI\n"
+        "2. NỘI DUNG THỰC HIỆN\n"
+        "3. CHỨC NĂNG CHÍNH CỦA HỆ THỐNG\n"
+        "4. CÔNG NGHỆ & KIẾN TRÚC SỬ DỤNG\n"
+        "5. KẾT QUẢ ĐẠT ĐƯỢC & ĐÁNH GIÁ\n\n"
         "DINH DANG MAU:\n"
-        "1. MUC TIEU DE TAI\n"
-        "   - <neu ro bai toan thuc te va muc tieu giai quyet>\n\n"
-        "2. NOI DUNG THUC HIEN\n"
-        "   - <pham vi nghien cuu, cac buoc/giai doan trien khai>\n\n"
-        "3. CHUC NANG CHINH CUA HE THONG\n"
-        "   - <liet ke cac module/phan he/tinh nang cot loi>\n\n"
-        "4. CONG NGHE & KIEN TRUC SU DUNG\n"
-        "   - <ngon ngu, framework, CSDL, thu vien AI, ha tang>\n\n"
-        "5. KET QUA DAT DUOC & DANH GIA\n"
-        "   - <san pham hoan thien, metrics, nhan xet thuc nghiem>\n\n"
+        "1. MỤC TIÊU ĐỀ TÀI\n"
+        "   - <Phan tich chi tiet boi canh thuc tien, tinh cap thiet va muc tieu tong the ma de tai huong toi giai quyet>\n"
+        "   - <Pham vi nghien cuu, doi tuong su dung va gia tri thuc tien dem lai>\n\n"
+        "2. NỘI DUNG THỰC HIỆN\n"
+        "   - <Quy trinh nghien cuu, cac giai doan khao sat, thiet ke he thong va mo hinh hoa nghiep vu>\n"
+        "   - <Phuong phap luan, cac buoc xay dung va thu nghiem giai phap>\n\n"
+        "3. CHỨC NĂNG CHÍNH CỦA HỆ THỐNG\n"
+        "   - <Mo ta chi tiet cac phan he cot loi, luong nghiep vu xu ly va tinh nang trong tam cua he thong>\n"
+        "   - <Cac chuc nang ho tro nguoi dung, tu dong hoa va quan tri>\n\n"
+        "4. CÔNG NGHỆ & KIẾN TRÚC SỬ DỤNG\n"
+        "   - <Kien truc he thong tong the, ngon ngu lap trinh, cac framework Backend va Frontend duoc ap dung>\n"
+        "   - <He quan tri co so du lieu, thu vien AI/NLP/Vector, bao mat va co che trien khai>\n\n"
+        "5. KẾT QUẢ ĐẠT ĐƯỢC & ĐÁNH GIÁ\n"
+        "   - <Cac san pham cu the da hoan thanh, do dap ung yeu cau ban dau va ket qua danh gia thuc nghiem>\n"
+        "   - <Dong gop thuc tien, uu diem noi bat va nhung han che cung huong phat trien tiep theo>\n\n"
         "BAN TOM TAT:"
     )
 
@@ -112,7 +125,7 @@ def _call_ollama(prompt: str) -> Optional[str]:
                         "stream": False,
                         "options": {
                             "temperature": 0.2,
-                            "num_predict": 900,
+                            "num_predict": 1600,
                             "num_gpu": 99,
                             "top_p": 0.9,
                             "repeat_penalty": 1.1,
@@ -141,7 +154,7 @@ def _call_ollama(prompt: str) -> Optional[str]:
                             {"role": "user", "content": prompt},
                         ],
                         "temperature": 0.2,
-                        "max_tokens": 900,
+                        "max_tokens": 1600,
                     },
                     timeout=(0.5, 45.0),
                 )
@@ -176,7 +189,7 @@ def _call_gemini(prompt: str) -> Optional[str]:
                 url,
                 json={
                     "contents": [{"parts": [{"text": full_prompt}]}],
-                    "generationConfig": {"temperature": 0.2, "maxOutputTokens": 900},
+                    "generationConfig": {"temperature": 0.2, "maxOutputTokens": 1600},
                 },
                 timeout=20,
             )
@@ -215,7 +228,7 @@ def _call_openai(prompt: str) -> Optional[str]:
                     {"role": "user", "content": prompt},
                 ],
                 "temperature": 0.2,
-                "max_tokens": 900,
+                "max_tokens": 1600,
             },
             timeout=25,
         )
@@ -283,50 +296,65 @@ def _local_textrank_summary(
     DOMAINS = [
         {
             "key": "obj",
-            "title": "1. MUC TIEU DE TAI",
-            "kws": ["muc tieu", "muc dich", "bai toan", "ly do chon", "dat van de",
-                    "gioi thieu", "tong quan", "nham", "huong toi", "giai quyet",
-                    "xay dung", "phat trien", "nhu cau"],
+            "title": "1. Mục tiêu đề tài",
+            "kws": [
+                "muc tieu", "muc dich", "bai toan", "ly do", "dat van de",
+                "gioi thieu", "tong quan", "nham", "huong toi", "giai quyet",
+                "xay dung he thong", "xay dung ung dung", "nhu cau", "y nghia", "de tai", "pham vi"
+            ],
             "prefer_early": True, "prefer_late": False,
         },
         {
             "key": "impl",
-            "title": "2. NOI DUNG THUC HIEN",
-            "kws": ["noi dung", "thuc hien", "phuong phap", "nghien cuu", "khao sat",
-                    "phan tich", "thiet ke", "lap trinh", "giai doan", "buoc", "quy trinh"],
+            "title": "2. Nội dung thực hiện",
+            "kws": [
+                "noi dung", "thuc hien", "phuong phap", "nghien cuu", "khao sat",
+                "phan tich", "thiet ke", "lap trinh", "giai doan", "buoc",
+                "quy trinh", "trien khai", "mo hinh", "so do", "cau truc"
+            ],
             "prefer_early": False, "prefer_late": False,
         },
         {
             "key": "feat",
-            "title": "3. CHUC NANG CHINH CUA HE THONG",
-            "kws": ["chuc nang", "tinh nang", "phan he", "module", "nguoi dung",
-                    "quan ly", "tra cuu", "tim kiem", "dat", "thanh toan",
-                    "thong ke", "bao cao", "use case"],
+            "title": "3. Chức năng chính của hệ thống",
+            "kws": [
+                "chuc nang", "tinh nang", "phan he", "module", "nguoi dung",
+                "quan ly", "tra cuu", "tim kiem", "thanh toan", "dat hang",
+                "thong ke", "bao cao", "use case", "giao dien",
+                "nghiep vu", "dang nhap", "gio hang", "don hang"
+            ],
             "prefer_early": False, "prefer_late": False,
         },
         {
             "key": "tech",
-            "title": "4. CONG NGHE & KIEN TRUC SU DUNG",
-            "kws": ["cong nghe", "kien truc", "framework", "co so du lieu", "api",
-                    "python", "fastapi", "flask", "django", "nodejs", "react",
-                    "vue", "angular", "mysql", "postgresql", "mongodb",
-                    "docker", "restful", "jwt", "ai", "llm", "cuda"],
+            "title": "4. Công nghệ & kiến trúc sử dụng",
+            "kws": [
+                "cong nghe", "kien truc", "framework", "co so du lieu", "csdl",
+                "api", "python", "fastapi", "flask", "django", "nodejs",
+                "react", "vue", "angular", "mysql", "postgresql", "mongodb",
+                "docker", "restful", "jwt", "ai", "llm", "cuda", "javascript",
+                "tailwind", "html", "css", "bootstrap", "sqlite", "git",
+                "ngon ngu", "backend", "frontend", "streamlit"
+            ],
             "prefer_early": False, "prefer_late": False,
         },
         {
             "key": "res",
-            "title": "5. KET QUA DAT DUOC & DANH GIA",
-            "kws": ["ket qua", "dat duoc", "hoan thanh", "ket luan", "thuc nghiem",
-                    "thu nghiem", "hieu nang", "do chinh xac", "danh gia",
-                    "thanh cong", "huong phat trien"],
+            "title": "5. Kết quả đạt được & đánh giá",
+            "kws": [
+                "ket qua", "dat duoc", "hoan thanh", "ket luan", "thuc nghiem",
+                "thu nghiem", "hieu nang", "do chinh xac", "danh gia",
+                "thanh cong", "huong phat trien", "han che", "dong gop", "nghiem thu"
+            ],
             "prefer_early": False, "prefer_late": True,
         },
     ]
 
     def _vnorm(s: str) -> str:
         import unicodedata as _ud
-        nfc = _ud.normalize("NFC", s.lower())
-        return re.sub(r"[^\w\s]", " ", nfc)
+        nfkd = _ud.normalize("NFKD", s.lower())
+        no_accents = "".join(c for c in nfkd if not _ud.combining(c)).replace("đ", "d")
+        return re.sub(r"[^\w\s]+", " ", no_accents)
 
     raw_lines = [ln.strip() for ln in extracted_text.split("\n") if ln.strip()]
     heading_re = re.compile(
@@ -340,6 +368,8 @@ def _local_textrank_summary(
     for i, line in enumerate(raw_lines):
         if len(line) < 20:
             continue
+        if re.match(r"^#{1,6}\s+", line):
+            continue
         if heading_re.match(_vnorm(line)) and len(line) < 90:
             continue
         subs = re.split(r"(?<=[.?!])\s+", line)
@@ -351,50 +381,75 @@ def _local_textrank_summary(
 
     if not sentences:
         return (
-            "BAN TOM TAT BAO CAO DO AN (DANH CHO GIANG VIEN):\n"
-            f"- Tai lieu: {file_name}\n"
-            "- Trang thai: File chua trich xuat duoc du van ban de tom tat."
+            "BẢN TÓM TẮT BÁO CÁO ĐỒ ÁN (DÀNH CHO GIẢNG VIÊN HƯỚNG DẪN):\n"
+            f"- Tài liệu: {file_name}\n"
+            "- Trạng thái: File chưa trích xuất được đủ văn bản để tóm tắt."
         )
 
     scores = _textrank_scores(sentences, device_type)
     used: set = set()
     blocks: Dict[str, List[str]] = {d["key"]: [] for d in DOMAINS}
 
+    # Pass 1: Global affinity scoring across all domains to prevent cross-domain stealing
+    all_candidates = []
     for d in DOMAINS:
         kws = d["kws"]
-        scored = []
         for idx, (sent, score) in enumerate(zip(sentences, scores)):
             sl = _vnorm(sent)
             kw_match = sum(1 for kw in kws if kw in sl)
             if kw_match == 0:
                 continue
             pos = pos_ratios[idx]
-            pb = (0.3 if d["prefer_early"] and pos < 0.3 else 0.0) + (
-                0.3 if d["prefer_late"] and pos > 0.65 else 0.0
+            pb = (0.5 if d["prefer_early"] and pos < 0.3 else 0.0) + (
+                0.5 if d["prefer_late"] and pos > 0.65 else 0.0
             )
-            scored.append((float(score) * 2.0 + kw_match * 1.5 + pb, idx, sent))
+            total_score = kw_match * 3.0 + float(score) * 1.5 + pb
+            all_candidates.append((total_score, d["key"], idx, sent))
 
-        scored.sort(key=lambda x: x[0], reverse=True)
-        picked = 0
-        for _, idx, sent in scored:
+    all_candidates.sort(key=lambda x: x[0], reverse=True)
+
+    for _, domain_key, idx, sent in all_candidates:
+        if idx in used:
+            continue
+        if len(blocks[domain_key]) >= 3:
+            continue
+        sw = set(sent.lower().split())
+        dup = any(
+            len(sw & set(p.lower().split())) / max(len(sw), 1) > 0.55
+            for p in blocks[domain_key]
+        )
+        if dup:
+            continue
+        blocks[domain_key].append(sent)
+        used.add(idx)
+
+    # Pass 2: Fallback for empty blocks by picking top unused sentences in section document area
+    for d in DOMAINS:
+        if blocks[d["key"]]:
+            continue
+        pos_candidates = []
+        for idx, (sent, score) in enumerate(zip(sentences, scores)):
             if idx in used:
                 continue
-            sw = set(sent.lower().split())
-            dup = any(
-                len(sw & set(p.lower().split())) / max(len(sw), 1) > 0.55
-                for p in blocks[d["key"]]
-            )
-            if dup:
-                continue
+            pos = pos_ratios[idx]
+            match_pos = False
+            if d.get("prefer_early") and pos < 0.35:
+                match_pos = True
+            elif d.get("prefer_late") and pos > 0.60:
+                match_pos = True
+            elif not d.get("prefer_early") and not d.get("prefer_late") and 0.15 <= pos <= 0.80:
+                match_pos = True
+            if match_pos:
+                pos_candidates.append((score, idx, sent))
+
+        pos_candidates.sort(key=lambda x: x[0], reverse=True)
+        for _, idx, sent in pos_candidates[:2]:
             blocks[d["key"]].append(sent)
             used.add(idx)
-            picked += 1
-            if picked >= 2:
-                break
 
     header = (
-        "BAN TOM TAT BAO CAO DO AN (DANH CHO GIANG VIEN HUONG DAN):\n"
-        f"- Tai lieu: {file_name or 'Bao cao do an'} | Phan tich: Qwen 3.5 9B Engine ({device_label})\n"
+        "BẢN TÓM TẮT BÁO CÁO ĐỒ ÁN (DÀNH CHO GIẢNG VIÊN HƯỚNG DẪN):\n"
+        f"- Tài liệu: {file_name or 'Báo cáo đồ án'} | Động cơ: TextRank NLP Engine ({device_label})\n"
     )
     parts = [header]
     for d in DOMAINS:
@@ -402,14 +457,14 @@ def _local_textrank_summary(
         items = blocks[d["key"]]
         if items:
             for item in items:
-                if len(item) > 280:
-                    cut = item[:280].rfind(" ")
-                    item = (item[:cut].rstrip(".,;:") + ".") if cut > 80 else item[:280] + "."
+                if len(item) > 650:
+                    cut = item[:650].rfind(" ")
+                    item = (item[:cut].rstrip(".,;:") + ".") if cut > 120 else item[:650] + "."
                 elif not item.endswith((".", "!", "?")):
                     item += "."
                 parts.append(f"   - {item}")
         else:
-            parts.append("   - Thong tin chi tiet duoc trinh bay day du trong tai lieu.")
+            parts.append("   - Thông tin chi tiết được trình bày đầy đủ trong tài liệu.")
 
     return _clean("\n".join(parts))
 
