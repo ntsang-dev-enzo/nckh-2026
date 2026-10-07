@@ -4,12 +4,13 @@ from collections import Counter
 import streamlit as st
 from frontend import api_client
 from frontend.admin_components import (
-    ROLE_LABELS, SECTIONS, data_table, empty_state, page_header, section_header,
+    ROLE_LABELS, apply_admin_section_visibility, data_table, empty_state, page_header, section_header,
+    render_admin_sidebar,
 )
 
 
 def render_admin_view(user: dict):
-    # Like the original tabs, read the existing resources on each rerun.
+    # Preserve the original reads and mounted widgets across section navigation.
     users = api_client.get_users()
     topics = api_client.get_topics()
     stats = api_client.get_report_statistics()
@@ -23,35 +24,37 @@ def render_admin_view(user: dict):
     elif "admin_tabs" not in st.session_state or st.session_state["admin_tabs"] not in SECTIONS:
         st.session_state["admin_tabs"] = SECTIONS[0]
     with st.container(key="admin_workspace"):
-        overview_tab, users_tab, academic_tab, config_tab = st.tabs(
-            SECTIONS, key="admin_tabs", on_change="rerun"
-        )
-        with overview_tab:
-            _render_overview(users, topics, stats)
-        with users_tab:
-            _render_users(users, majors)
-        with academic_tab:
-            _render_academic(semesters, faculties, majors, classes)
-        with config_tab:
-            _render_config(cfg)
 
+        navigation_column, content_column = st.columns([1, 4], gap="large")
+        with navigation_column:
+            render_admin_sidebar(user)
+        with content_column:
+            apply_admin_section_visibility()
+            with st.container(key="admin_page_overview"):
+                _render_overview(users, topics, stats)
+            with st.container(key="admin_page_users"):
+                _render_users(users, majors)
+            with st.container(key="admin_page_academic"):
+                _render_academic(semesters, faculties, majors, classes)
+            with st.container(key="admin_page_config"):
+                _render_config(cfg)
 
 def _render_overview(users, topics, stats):
     page_header("Tổng quan đào tạo", "Theo dõi người dùng, đề tài và kết quả báo cáo trên toàn hệ thống.")
-    section_header("Quy mô hệ thống")
     metrics = (
         ("Tổng người dùng", len(users)),
         ("Giảng viên", sum(u.get("role") == "teacher" for u in users)),
         ("Sinh viên", sum(u.get("role") == "student" for u in users)),
         ("Đề tài tốt nghiệp", len(topics)),
     )
-    for column, (label, value) in zip(st.columns(4), metrics):
-        with column:
-            st.metric(label, value)
+    with st.container(key="admin_kpi_strip", border=True):
+        section_header("Quy mô hệ thống")
+        for column, (label, value) in zip(st.columns([1.3, 1, 1, 1.3]), metrics):
+            with column:
+                st.metric(label, value)
     st.caption("Số lượng theo danh sách hiện có trong hệ thống.")
-    st.divider()
-    chart_column, report_column = st.columns([3, 2], gap="large")
-    with chart_column:
+    chart_column, report_column = st.columns([3, 2], gap="medium")
+    with chart_column, st.container(key="admin_chart_panel", border=True):
         section_header("Đề tài theo chuyên ngành", "Phân bố số lượng đề tài trong toàn bộ danh sách.")
         counts = Counter(t.get("department") or "Khác" for t in topics)
         if counts:
@@ -61,13 +64,13 @@ def _render_overview(users, topics, stats):
             ]
             st.bar_chart(
                 chart_data, x="Chuyên ngành", y="Số đề tài",
-                horizontal=True, color="#244a68", height=max(240, len(counts) * 40),
+                horizontal=True, color="#1e3a8a", height=max(240, len(counts) * 40),
                 use_container_width=True,
             )
             st.caption("Nhóm Khác bao gồm đề tài chưa có thông tin chuyên ngành.")
         else:
             empty_state("Chưa có dữ liệu đề tài", "Biểu đồ sẽ xuất hiện khi danh sách đề tài có dữ liệu.")
-    with report_column:
+    with report_column, st.container(key="admin_report_panel", border=True):
         section_header("Báo cáo & kết quả", "Tổng hợp báo cáo đã nộp và điểm đánh giá.")
         if stats:
             data_table([
@@ -110,45 +113,45 @@ def _render_users(users, majors):
                         st.rerun()
                     else:
                         st.error(f"Lỗi: {res}")
-    section_header("Danh sách tài khoản")
-    filter_column, count_column = st.columns([2, 3])
-    with filter_column:
-        role_filter = st.selectbox(
-            "Lọc theo vai trò", ["Tất cả", "teacher", "student", "admin"],
-            format_func=lambda role: ROLE_LABELS.get(role, role),
-        )
-    filtered_users = users if role_filter == "Tất cả" else [u for u in users if u.get("role") == role_filter]
-    with count_column:
-        st.caption(f"{len(filtered_users)} tài khoản trong danh sách · {len(users)} tài khoản toàn hệ thống")
+    with st.container(key="admin_users_toolbar"):
+        count_column, filter_column = st.columns([3, 2], vertical_alignment="bottom")
+        with filter_column:
+            role_filter = st.selectbox(
+                "Lọc theo vai trò", ["Tất cả", "teacher", "student", "admin"],
+                format_func=lambda role: ROLE_LABELS.get(role, role),
+            )
+        filtered_users = users if role_filter == "Tất cả" else [u for u in users if u.get("role") == role_filter]
+        with count_column:
+            section_header("Danh sách tài khoản")
+            st.caption(f"{len(filtered_users)} tài khoản trong danh sách · {len(users)} tài khoản toàn hệ thống")
     if not filtered_users:
         empty_state("Không có tài khoản để hiển thị", "Chọn vai trò khác hoặc thêm tài khoản bằng biểu mẫu phía trên.")
         return
-    data_table([
-        {
-            "Họ và tên": u.get("name"), "Tên đăng nhập": u.get("username"),
-            "Vai trò": ROLE_LABELS.get(u.get("role"), u.get("role")),
-            "Email": u.get("email"), "Bộ môn": u.get("majorName") or "Chưa phân",
-            "Lớp": u.get("classId") or "—",
-        }
-        for u in filtered_users
-    ])
-    st.divider()
-    section_header("Thao tác tài khoản", "Chọn tài khoản cần đặt lại mật khẩu hoặc xóa.")
-    user_by_id = {u["id"]: u for u in filtered_users}
-    selected_id = st.selectbox(
-        "Tài khoản", list(user_by_id), key="admin_selected_user",
-        format_func=lambda uid: f"{user_by_id[uid].get('name')} · {user_by_id[uid].get('username')}",
-    )
-    u = user_by_id[selected_id]
-    reset_column, delete_column = st.columns(2)
-    with reset_column:
+    list_column, actions_column = st.columns([3, 1.25], gap="medium")
+    with list_column:
+        data_table([
+            {
+                "Họ và tên": u.get("name"), "Tên đăng nhập": u.get("username"),
+                "Vai trò": ROLE_LABELS.get(u.get("role"), u.get("role")),
+                "Email": u.get("email"), "Bộ môn": u.get("majorName") or "Chưa phân",
+                "Lớp": u.get("classId") or "—",
+            }
+            for u in filtered_users
+        ])
+    with actions_column, st.container(key="admin_account_actions", border=True):
+        section_header("Thao tác tài khoản", "Chọn tài khoản cần đặt lại mật khẩu hoặc xóa.")
+        user_by_id = {u["id"]: u for u in filtered_users}
+        selected_id = st.selectbox(
+            "Tài khoản", list(user_by_id), key="admin_selected_user",
+            format_func=lambda uid: f"{user_by_id[uid].get('name')} · {user_by_id[uid].get('username')}",
+        )
+        u = user_by_id[selected_id]
         if st.button("Đặt lại mật khẩu", key=f"rst_{u['id']}", icon=":material/key:", help="Đặt lại mật khẩu của tài khoản đã chọn về 123."):
             ok, res = api_client.reset_password(u["id"], "123")
             if ok:
                 st.success("Mật khẩu đã được đặt lại về '123'!")
             else:
                 st.error(f"Không thể đặt lại mật khẩu: {res}")
-    with delete_column:
         if u.get("username") != "admin":
             if st.button("Xóa tài khoản", key=f"del_u_{u['id']}", icon=":material/delete:"):
                 ok, res = api_client.delete_user(u["id"])
@@ -231,24 +234,27 @@ def _render_config(cfg):
     page_header("Cấu hình hệ thống", "Thiết lập thời hạn và quy định đăng ký đề tài tốt nghiệp.")
     cfg_id = cfg.get("id", "1")
     with st.form("sys_cfg_form"):
-        section_header("Thời hạn", "Nhập ngày theo định dạng YYYY-MM-DD.")
-        left, right = st.columns(2)
-        with left:
-            c_reg_dl = st.text_input("Hạn đăng ký đề tài", value=str(cfg.get("register_deadline") or "2026-06-30"))
-        with right:
-            c_sub_dl = st.text_input("Hạn nộp báo cáo / Luận văn", value=str(cfg.get("submit_deadline") or "2026-07-30"))
-        st.divider()
-        section_header("Giới hạn đăng ký")
-        left, right = st.columns(2)
-        with left:
-            c_max_st_top = st.number_input("Sinh viên tối đa trên một đề tài", min_value=1, max_value=5, value=int(cfg.get("max_students_per_topic") or 2))
-        with right:
-            c_max_top_st = st.number_input("Đề tài tối đa mỗi sinh viên", min_value=1, max_value=3, value=int(cfg.get("max_topics_per_student") or 1))
-        st.divider()
-        section_header("Bảo trì hệ thống", "Khi bật, hệ thống tạm khóa đăng nhập theo cấu hình bảo trì hiện tại.")
-        c_maint = st.checkbox("Bật chế độ bảo trì", value=bool(cfg.get("is_maintenance")))
-        if cfg.get("is_maintenance"):
-            st.warning("Chế độ bảo trì đang được bật trong cấu hình đã lưu.")
+        settings_column, maintenance_column = st.columns([2, 1], gap="medium")
+        with settings_column:
+            with st.container(key="admin_config_deadlines", border=True):
+                section_header("Thời hạn", "Nhập ngày theo định dạng YYYY-MM-DD.")
+                left, right = st.columns(2)
+                with left:
+                    c_reg_dl = st.text_input("Hạn đăng ký đề tài", value=str(cfg.get("register_deadline") or "2026-06-30"))
+                with right:
+                    c_sub_dl = st.text_input("Hạn nộp báo cáo / Luận văn", value=str(cfg.get("submit_deadline") or "2026-07-30"))
+            with st.container(key="admin_config_limits", border=True):
+                section_header("Giới hạn đăng ký")
+                left, right = st.columns(2)
+                with left:
+                    c_max_st_top = st.number_input("Sinh viên tối đa trên một đề tài", min_value=1, max_value=5, value=int(cfg.get("max_students_per_topic") or 2))
+                with right:
+                    c_max_top_st = st.number_input("Đề tài tối đa mỗi sinh viên", min_value=1, max_value=3, value=int(cfg.get("max_topics_per_student") or 1))
+        with maintenance_column, st.container(key="admin_config_maintenance", border=True):
+            section_header("Bảo trì hệ thống", "Khi bật, hệ thống tạm khóa đăng nhập theo cấu hình bảo trì hiện tại.")
+            c_maint = st.checkbox("Bật chế độ bảo trì", value=bool(cfg.get("is_maintenance")))
+            if cfg.get("is_maintenance"):
+                st.warning("Chế độ bảo trì đang được bật trong cấu hình đã lưu.")
         st.divider()
         if st.form_submit_button("Lưu cấu hình", type="primary"):
             ok, res = api_client.update_system_config(cfg_id, {

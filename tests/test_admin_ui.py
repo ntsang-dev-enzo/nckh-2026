@@ -10,7 +10,8 @@ from unittest.mock import patch
 from streamlit.testing.v1 import AppTest
 
 from frontend import api_client
-from frontend.admin_components import SECTIONS
+from frontend.admin_components import SECTIONS, SECTION_KEYS
+from frontend.auth_session import create_session_token
 
 
 ADMIN = {"id": "a", "username": "admin", "name": "Admin", "email": "admin@example.test", "role": "admin"}
@@ -52,15 +53,15 @@ class AdminUIRegressionTests(unittest.TestCase):
         self.assertEqual([e.message for e in self.at.exception], [])
 
     def section(self, name):
-        # Native tabs are rendered together; scope assertions/actions to their content.
         self.active_section = name
-        self.at.run()
+        self.at.button(key=f"admin_nav_{SECTION_KEYS[name]}").click().run()
         self.assert_clean()
-        self.assertEqual(self.scope.label, name)
+        self.assertEqual(self.at.session_state.admin_section, name)
 
     @property
     def scope(self):
-        return next(tab for tab in self.at.main.tabs if tab.label == self.active_section)
+        key = f"admin_page_{SECTION_KEYS[self.active_section]}"
+        return next(node for node in self.at if getattr(node, "key", None) == key)
 
     def widget(self, kind, label):
         return next(w for w in getattr(self.scope, kind) if w.label == label)
@@ -70,13 +71,23 @@ class AdminUIRegressionTests(unittest.TestCase):
         self.assert_clean()
 
     def test_all_sections_and_live_values(self):
-        self.assertTrue(set(SECTIONS).issubset({tab.label for tab in self.at.main.tabs}))
-        self.assertEqual([b.label for b in self.at.sidebar.button], ["Đăng xuất"])
+        self.assertEqual([self.at.button(key=f"admin_nav_{SECTION_KEYS[name]}").label for name in SECTIONS], list(SECTIONS))
+        self.assertFalse(self.at.radio)
+        self.assertFalse(set(SECTIONS).intersection(tab.label for tab in self.at.main.tabs))
+        rail = next(node for node in self.at if getattr(node, "key", None) == "admin_sidebar")
+        self.assertEqual([b.label for b in rail.button], [*SECTIONS, "Đăng xuất"])
+        self.assertFalse(self.at.sidebar.button)
         self.assertFalse(self.at.sidebar.tabs)
         self.assertEqual([m.value for m in self.at.metric], ["3", "1", "1", "1"])
         self.assertEqual(self.at.dataframe[0].value.iloc[2]["Giá trị"], "7.5 / 10")
         for section in SECTIONS:
             self.section(section)
+            visibility = next(m.value for m in self.at.markdown if m.value.startswith("<style>.st-key-admin_workspace .st-key-admin_page_"))
+            self.assertNotIn(f".st-key-admin_page_{SECTION_KEYS[section]}", visibility)
+            self.assertEqual(self.at.button(key=f"admin_nav_{SECTION_KEYS[section]}").proto.type, "primary")
+            for other in SECTIONS:
+                if other != section:
+                    self.assertIn(f".st-key-admin_page_{SECTION_KEYS[other]}", visibility)
         for name in ("create_user", "reset_password", "delete_user", "create_semester", "delete_semester", "create_faculty", "create_major", "update_system_config"):
             self.api[name].assert_not_called()
 
@@ -152,12 +163,16 @@ class AdminUIRegressionTests(unittest.TestCase):
         for section in SECTIONS:
             self.section(section)
 
-    def test_role_switch_and_css_isolation(self):
-        for role in ("teacher", "student", "admin"):
-            self.at.selectbox(key="role_switcher").set_value(role).run()
+    def test_authenticated_roles_and_css_isolation(self):
+        # The application has no role-switch control; exercise actual role routing.
+        for user in (TEACHER, STUDENT, ADMIN):
+            role = user["role"]
+            self.at.session_state.user = dict(user)
+            self.at.session_state.role = role
+            self.at.run()
             self.assert_clean()
             self.assertEqual(self.at.session_state.role, role)
-            self.assertEqual(self.at.session_state.user, ADMIN)
+            self.assertEqual(self.at.session_state.user, user)
             markup = "\n".join(m.value for m in self.at.markdown)
             if role == "admin":
                 self.assertIn("--admin-primary:", markup)
@@ -165,13 +180,58 @@ class AdminUIRegressionTests(unittest.TestCase):
             else:
                 self.assertNotIn("--admin-primary:", markup)
                 self.assertIn("linear-gradient", markup)
+                self.assertFalse(self.at.sidebar.radio)
+                self.assertFalse(any((b.key or "").startswith("admin_nav_") for b in self.at.button))
+
+    def test_navigation_preserves_filter_and_selected_account(self):
+        self.section("Người dùng")
+        self.widget("selectbox", "Lọc theo vai trò").set_value("student").run()
+        self.assertEqual(self.widget("selectbox", "Tài khoản").value, "s")
+        self.section("Tổng quan")
+        self.section("Người dùng")
+        self.assertEqual(self.widget("selectbox", "Lọc theo vai trò").value, "student")
+        self.assertEqual(self.widget("selectbox", "Tài khoản").value, "s")
+        self.assertEqual(len(self.scope.dataframe[0].value), 1)
+        self.api["reset_password"].assert_not_called()
+        self.api["delete_user"].assert_not_called()
+
+    def test_navigation_keeps_config_values_after_failed_save(self):
+        self.section("Cấu hình hệ thống")
+        self.widget("text_input", "Hạn đăng ký đề tài").set_value("2027-01-15")
+        self.widget("number_input", "Đề tài tối đa mỗi sinh viên").set_value(3)
+        self.api["update_system_config"].return_value = (False, "API failure")
+        self.click("Lưu cấu hình")
+        self.section("Người dùng")
+        self.section("Cấu hình hệ thống")
+        self.assertEqual(self.widget("text_input", "Hạn đăng ký đề tài").value, "2027-01-15")
+        self.assertEqual(self.widget("number_input", "Đề tài tối đa mỗi sinh viên").value, 3)
+        self.api["update_system_config"].assert_called_once()
+
+    def test_navigation_retains_one_read_per_resource_per_rerun(self):
+        names = ("get_users", "get_topics", "get_report_statistics", "get_majors", "get_semesters", "get_faculties", "get_classes", "get_system_config")
+        for name in names:
+            self.api[name].reset_mock()
+        self.section("Danh mục đào tạo")
+        for name in names:
+            self.api[name].assert_called_once_with()
+
+    def test_admin_session_restoration_still_opens_workspace(self):
+        restored = AppTest.from_file(APP, default_timeout=15)
+        restored.query_params["session"] = create_session_token(ADMIN["id"])
+        with patch.object(api_client, "get_user", return_value=(True, dict(ADMIN))):
+            restored.run()
+        self.assertFalse(restored.exception)
+        self.assertEqual(restored.session_state.role, "admin")
+        self.assertEqual(restored.session_state.admin_section, SECTIONS[0])
+        self.assertEqual(restored.button(key="admin_nav_overview").proto.type, "primary")
 
     def test_logout_preserves_original_session_contract(self):
         self.at.session_state.chat_history = [{"role": "user", "content": "test"}]
-        next(b for b in self.at.sidebar.button if b.label == "Đăng xuất").click().run()
+        next(b for b in self.at.main.button if b.label == "Đăng xuất").click().run()
         self.assert_clean()
         self.assertIsNone(self.at.session_state.user)
         self.assertIsNone(self.at.session_state.role)
+        self.assertNotIn("admin_section", self.at.session_state)
         self.assertEqual(self.at.session_state.chat_history, [])
         self.assertFalse(self.at.radio)
         self.assertNotIn("--admin-primary:", "\n".join(m.value for m in self.at.markdown))

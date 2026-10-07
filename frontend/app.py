@@ -1,6 +1,6 @@
 import streamlit as st
 from frontend.styles import apply_custom_styles
-from frontend.admin_components import apply_admin_styles, render_admin_sidebar
+from frontend.admin_components import apply_admin_styles
 from frontend.views.auth_view import render_login_view
 from frontend.views.student_view import render_student_view
 from frontend.views.teacher_view import render_teacher_view
@@ -46,9 +46,8 @@ else:
     role = st.session_state.role
 
     # Render Sidebar with user profile & navigation
-    if role == "admin":
-        render_admin_sidebar(user)
-    else:
+    # Admin renders its persistent navigation/profile rail inside its workspace.
+    if role != "admin":
         with st.sidebar:
             st.markdown("""
                 <div class="portal-brand">
