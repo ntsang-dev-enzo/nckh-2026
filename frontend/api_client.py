@@ -154,7 +154,7 @@ def upload_report(topic_id: str, student_id: str, file_name: str, file_type: str
         "fileContent": file_content_base64
     }
     try:
-        res = requests.post(url, json=payload, timeout=30)
+        res = requests.post(url, json=payload, timeout=120)
         return handle_response(res)
     except Exception as e:
         return False, str(e)
@@ -194,7 +194,7 @@ def download_report_bytes(report_id: int) -> bytes:
     """Downloads the original report file (.docx / .pdf) as raw bytes."""
     url = f"{BASE_URL}/api/reports/{report_id}/download"
     try:
-        res = requests.get(url, timeout=20)
+        res = requests.get(url, timeout=60)
         return res.content if res.status_code == 200 else b""
     except:
         return b""
@@ -203,7 +203,7 @@ def summarize_report(report_id: int):
     """Triggers AI to regenerate the 10-20 line executive summary for a report."""
     url = f"{BASE_URL}/api/reports/{report_id}/summarize"
     try:
-        res = requests.post(url, timeout=25)
+        res = requests.post(url, timeout=180)
         return handle_response(res)
     except Exception as e:
         return False, str(e)

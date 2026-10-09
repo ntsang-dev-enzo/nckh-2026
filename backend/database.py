@@ -103,6 +103,15 @@ class DatabaseManager:
             # MySQL unavailable
             return False
 
+    def _ensure_mysql_connection(self):
+        try:
+            if not self.mysql_conn:
+                self._try_mysql()
+            else:
+                self.mysql_conn.ping(reconnect=True)
+        except Exception:
+            self._try_mysql()
+
     def _ensure_mysql_tables(self):
         try:
             with self.mysql_conn.cursor() as cur:
@@ -426,13 +435,15 @@ class DatabaseManager:
                     with self.mysql_conn.cursor() as cur:
                         cur.execute(clean_query, formatted_params)
                         return cur.lastrowid
-                except Exception:
+                except Exception as err:
+                    print(f"[Database] MySQL execute_returning_id retry: {err}")
                     self._try_mysql()
                     try:
                         with self.mysql_conn.cursor() as cur:
                             cur.execute(clean_query, formatted_params)
                             return cur.lastrowid
-                    except Exception:
+                    except Exception as err2:
+                        print(f"[Database] MySQL execute_returning_id failed, fallback sqlite: {err2}")
                         if not self.sqlite_conn:
                             self._init_sqlite()
                         cur = self.sqlite_conn.cursor()

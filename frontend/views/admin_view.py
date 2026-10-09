@@ -18,8 +18,14 @@ def render_admin_view(user: dict):
     faculties = api_client.get_faculties()
     classes = api_client.get_classes()
     cfg = api_client.get_system_config() or {}
+    if "_pending_admin_tab" in st.session_state:
+        st.session_state["admin_tabs"] = st.session_state.pop("_pending_admin_tab")
+    elif "admin_tabs" not in st.session_state or st.session_state["admin_tabs"] not in SECTIONS:
+        st.session_state["admin_tabs"] = SECTIONS[0]
     with st.container(key="admin_workspace"):
-        overview_tab, users_tab, academic_tab, config_tab = st.tabs(SECTIONS)
+        overview_tab, users_tab, academic_tab, config_tab = st.tabs(
+            SECTIONS, key="admin_tabs", on_change="rerun"
+        )
         with overview_tab:
             _render_overview(users, topics, stats)
         with users_tab:

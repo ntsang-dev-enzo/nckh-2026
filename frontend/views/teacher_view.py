@@ -18,14 +18,25 @@ def render_teacher_view(user: dict):
         </div>
     """, unsafe_allow_html=True)
 
-    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
+    teacher_tab_labels = [
         "Bảng điều khiển",
         "Đề tài hướng dẫn",
         "Tạo đề tài mới",
         "Duyệt đề xuất",
         "Đánh giá & Tóm tắt báo cáo",
-        "Xuất Excel"
-    ])
+        "Xuất Excel",
+    ]
+    # Chuyen tab truoc khi widget st.tabs duoc khoi tao de tranh loi StreamlitWidgetAlreadyInstantiatedError
+    if "_pending_teacher_tab" in st.session_state:
+        st.session_state["teacher_tabs"] = st.session_state.pop("_pending_teacher_tab")
+    elif "teacher_tabs" not in st.session_state or st.session_state["teacher_tabs"] not in teacher_tab_labels:
+        st.session_state["teacher_tabs"] = teacher_tab_labels[0]
+
+    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(
+        teacher_tab_labels,
+        key="teacher_tabs",
+        on_change="rerun",
+    )
 
     topics = api_client.get_topics(teacher_id=teacher_id)
     reports = api_client.get_reports(teacher_id=teacher_id)
@@ -297,11 +308,50 @@ def render_teacher_view(user: dict):
         st.subheader("Đánh giá báo cáo đồ án & Tóm tắt thông minh AI")
         st.caption("Bản tóm tắt do AI phân tích và trình bày gọn gàng (10-15 dòng) chỉ hiển thị riêng cho Giảng viên hướng dẫn nhận báo cáo phục vụ thẩm định và chấm điểm.")
 
+        # Tu dong cuon toi dung vi tri the bao cao vua tuong tac (khong bi vang len dau trang hay ve trang chu)
+        scroll_target = st.session_state.pop("_scroll_to_report", None)
+        if scroll_target:
+            import streamlit.components.v1 as components
+            components.html(
+                f"""
+                <script>
+                (function() {{
+                    function scrollToTarget() {{
+                        try {{
+                            var doc = window.parent.document || document;
+                            var el = doc.getElementById('{scroll_target}');
+                            if (el) {{
+                                el.scrollIntoView({{behavior: 'smooth', block: 'center'}});
+                            }}
+                        }} catch(e) {{}}
+                    }}
+                    setTimeout(scrollToTarget, 200);
+                    setTimeout(scrollToTarget, 600);
+                }})();
+                </script>
+                """,
+                height=0,
+                width=0,
+            )
+
         if not reports:
             st.info("Hiện chưa có sinh viên nào nộp báo cáo.")
         else:
             for rep in reports:
                 with st.container(border=True):
+                    # Anchor vi tri bao cao de giu nguyen man hinh khi cap nhat
+                    st.markdown(f'<div id="rep_card_{rep["id"]}"></div>', unsafe_allow_html=True)
+
+                    # Thong bao cap nhat cho dung the bao cao nay
+                    if f"_rep_msg_{rep['id']}" in st.session_state:
+                        m_type, m_text = st.session_state.pop(f"_rep_msg_{rep['id']}")
+                        if m_type == "success":
+                            st.success(m_text)
+                        elif m_type == "info":
+                            st.info(m_text)
+                        else:
+                            st.error(m_text)
+
                     header_col, action_btn_col = st.columns([3, 1.5])
                     with header_col:
                         st.markdown(f"### {rep.get('fileName') or 'Báo cáo đồ án'}")
@@ -333,18 +383,20 @@ def render_teacher_view(user: dict):
                                 use_container_width=True
                             )
                         
-                        # Re-summarize button
+                        # Re-summarize button (Giu nguyen vi tri, khong vang ve trang chu)
                         if st.button("Tạo lại tóm tắt AI", key=f"resum_{rep['id']}", icon=":material/auto_awesome:", use_container_width=True):
                             with st.spinner("Đang sử dụng mô hình AI phân tích và trình bày lại nội dung báo cáo..."):
                                 ok, s_res = api_client.summarize_report(rep["id"])
                                 if ok:
-                                    st.success("Đã cập nhật bản tóm tắt AI mới!")
+                                    st.session_state["_pending_teacher_tab"] = "Đánh giá & Tóm tắt báo cáo"
+                                    st.session_state["_scroll_to_report"] = f"rep_card_{rep['id']}"
+                                    st.session_state[f"_rep_msg_{rep['id']}"] = ("success", "Đã cập nhật bản tóm tắt AI mới!")
                                     st.rerun()
                                 else:
                                     st.error(f"Lỗi phân tích: {s_res}")
 
                     # --- PROMINENT AI EXECUTIVE SUMMARY (TEACHER ONLY) ---
-                    summary_content = rep.get("summary")
+                    summary_content = (rep.get("summary") or "").strip()
                     if summary_content:
                         render_ai_summary_card(
                             raw_summary=summary_content,
@@ -352,7 +404,16 @@ def render_teacher_view(user: dict):
                             report_id=rep.get("id")
                         )
                     else:
-                        st.warning("Báo cáo này chưa có bản tóm tắt AI. Thầy/Cô có thể bấm nút 'Tạo lại tóm tắt AI' ở trên để tiến hành phân tích.")
+                        with st.container(border=True):
+                            c_info1, c_info2 = st.columns([3.5, 1.2])
+                            with c_info1:
+                                st.info("🤖 **Hệ thống AI đang phân tích và tóm tắt ngầm ở server bằng mô hình Qwen 3.5 9B...**\n\nThầy/Cô có thể nhấn nút **Làm mới dữ liệu** hoặc **Tạo lại tóm tắt AI** ở góc trên để cập nhật kết quả.")
+                            with c_info2:
+                                if st.button("🔄 Làm mới dữ liệu", key=f"ref_bg_sum_{rep['id']}", use_container_width=True):
+                                    st.session_state["_pending_teacher_tab"] = "Đánh giá & Tóm tắt báo cáo"
+                                    st.session_state["_scroll_to_report"] = f"rep_card_{rep['id']}"
+                                    st.session_state[f"_rep_msg_{rep['id']}"] = ("info", "Đã làm mới dữ liệu báo cáo!")
+                                    st.rerun()
 
                     # Expander for full extracted text
                     extracted = rep.get("extracted_text") or ""
@@ -391,7 +452,9 @@ def render_teacher_view(user: dict):
                         if st.button("Lưu đánh giá", key=f"save_rep_{rep['id']}", icon=":material/save:", type="primary", use_container_width=True):
                             ok, res = api_client.patch_report(rep["id"], grade=grade_input, comments=comment_input)
                             if ok:
-                                st.success("Đã lưu điểm và nhận xét thành công!")
+                                st.session_state["_pending_teacher_tab"] = "Đánh giá & Tóm tắt báo cáo"
+                                st.session_state["_scroll_to_report"] = f"rep_card_{rep['id']}"
+                                st.session_state[f"_rep_msg_{rep['id']}"] = ("success", "Đã lưu điểm và nhận xét thành công!")
                                 st.rerun()
                             else:
                                 st.error(f"Lỗi: {res}")

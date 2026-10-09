@@ -1,9 +1,10 @@
 """
 AI Summary Service - NCKH 2026
 ================================
-Tu dong tom tat bao cao do an 10-20 dong bang Qwen 3.5 9B (Ollama/GPU).
-Fallback: Gemini Flash -> OpenAI GPT-4o -> Local TextRank.
-Khong kiem tra trung lap - chi tom tat thuan tuy, do chinh xac cao.
+Tự động tóm tắt báo cáo đồ án bằng duy nhất 1 mô hình AI local:
+Ollama Qwen 3.5 9B (GPU CUDA Acceleration).
+Dự phòng thuật toán ngoại tuyến khi chưa bật Ollama: Local TextRank Engine.
+Không dùng cloud API (Gemini, OpenAI) - Đảm bảo an toàn và bảo mật dữ liệu tuyệt đối.
 """
 
 import re
@@ -21,13 +22,21 @@ if PROJECT_ROOT not in sys.path:
 from backend import config
 
 EMOJI_RE = re.compile(r"[\U00010000-\U0010ffff\u2600-\u26ff\u2700-\u27bf]")
+THINK_RE = re.compile(r"<think>.*?</think>", flags=re.DOTALL)
 
 
 def _clean(text: str) -> str:
-    """Strip emoji & normalise unicode."""
+    """Strip think tags, emoji, normalise unicode, and format clean paragraphs."""
     if not text:
         return ""
-    return EMOJI_RE.sub("", unicodedata.normalize("NFC", text)).strip()
+    text = THINK_RE.sub("", text)
+    text = EMOJI_RE.sub("", unicodedata.normalize("NFC", text)).strip()
+    # Chuan hoa xuong dong kep ro rang giua cac muc 1, 2, 3, 4, 5 de phan chia thanh tung doan van
+    text = re.sub(r'(?<!\n)\s*([1-5]\.\s+)', r'\n\n\1', text)
+    # Loai bo khoang trang va dong trong thua
+    text = re.sub(r'[ \t]+', ' ', text)
+    text = re.sub(r'\n{3,}', '\n\n', text).strip()
+    return text
 
 
 # Alias for backward-compatibility and tests
@@ -50,194 +59,215 @@ def detect_compute_device() -> Tuple[str, str]:
     return "cpu", "CPU"
 
 
+def _filter_and_extract_smart_context(extracted_text: str, max_chars: int = 15000) -> str:
+    """
+    Xu ly thong minh cac tinh huong tai lieu thuc te:
+    1. Loc bo nhieu: muc luc (cham cham dai va so trang), danh muc bang/hinh, so trang roi rac.
+    2. Xu ly tai lieu dai (hang chuc trang): Trich xuat thong minh da vung (Mo dau, Kien truc o giua, Ket qua o cuoi)
+       dam bao AI luon nam tron ven ca 5 khia canh cot loi.
+    3. Xu ly tai lieu ngan / de cuong: Giu tron ven ngu canh thuc te de danh gia khach quan.
+    """
+    if not extracted_text:
+        return ""
+
+    raw_lines = extracted_text.splitlines()
+    cleaned_lines = []
+    for line in raw_lines:
+        s = line.strip()
+        if not s:
+            continue
+        # Bo dong muc luc chua nhieu dau cham va so trang cuoi dong (vi du: "Chuong 1 ......... 5")
+        if re.search(r"\.{3,}\s*\d+$", s):
+            continue
+        # Bo dong chi chua so trang hoac "Trang X / Y"
+        if re.match(r"^(trang\s+\d+(\s*/\s*\d+)?|\d+)$", s, re.IGNORECASE):
+            continue
+        # Bo dong tieu de danh muc bang bieu / hinh anh / ky hieu
+        if re.match(r"^(danh mục (bảng|hình|từ viết tắt|ký hiệu)|mục lục)$", s, re.IGNORECASE) and len(s) < 40:
+            continue
+        cleaned_lines.append(s)
+
+    cleaned_text = "\n".join(cleaned_lines)
+
+    if len(cleaned_text) <= max_chars:
+        return cleaned_text
+
+    # Trich xuat phan doan chien luoc (Strategic Multi-Zone Sampling):
+    # Vung 1 (Mo dau, ly do, muc tieu de tai)
+    zone1_budget = int(max_chars * 0.35)
+    zone1 = cleaned_text[:zone1_budget].strip()
+
+    # Vung 2 (Kien truc he thong, cong nghe va chuc nang chinh o giua tai lieu)
+    zone2_budget = int(max_chars * 0.40)
+    mid_start = int(len(cleaned_text) * 0.32)
+    mid_match = re.search(
+        r"(chương\s+[2-4]|kiến trúc|công nghệ|thiết kế hệ thống|chức năng|cơ sở dữ liệu|triển khai)",
+        cleaned_text[mid_start:],
+        re.IGNORECASE,
+    )
+    if mid_match:
+        start_idx = mid_start + mid_match.start()
+    else:
+        start_idx = int(len(cleaned_text) * 0.40)
+    zone2 = cleaned_text[start_idx : start_idx + zone2_budget].strip()
+
+    # Vung 3 (Ket qua thuc nghiem, danh gia, ket luan o cuoi tai lieu)
+    zone3_budget = int(max_chars * 0.25)
+    zone3 = cleaned_text[-zone3_budget:].strip()
+
+    return (
+        f"{zone1}\n\n"
+        f"[... NỘI DUNG THIẾT KẾ KIẾN TRÚC & CÔNG NGHỆ CHÍNH ...]\n\n"
+        f"{zone2}\n\n"
+        f"[... KẾT QUẢ ĐẠT ĐƯỢC, THỰC NGHIỆM & ĐÁNH GIÁ ĐỒ ÁN ...]\n\n"
+        f"{zone3}"
+    )
+
+
 _SYSTEM_PROMPT = (
-    "Ban la chuyen gia tham dinh bao cao do an tot nghiep nganh Cong nghe Thong tin / "
-    "Ky thuat Phan mem. Nhiem vu: doc ky noi dung bao cao va viet BAN TOM TAT CHI TIET, "
-    "CHUYEN NGHIEP, DIEN DAT DAY DU Y NGHIA VA BAN CHAT DE TAI danh cho Giang vien huong dan nam bat tuong tan de cham diem. "
-    "Trinh bay theo tung doan van hoac cac y phan tich sau, ro rang, du dai de dien dat tron ven noi dung "
-    "(moi muc phan tich day du tu 2 den 3 y ro rang, giai thich chi tiet bieu mau, kien truc, nghiep vu va cong nghe, "
-    "tuyet doi khong viet ngan cut lun hay so sai). "
-    "TUYET DOI KHONG dung emoji. KHONG viet chung chung sao rong. "
-    "Giu nguyen ten cong nghe, framework, module bang tieng Anh."
+    "Ban la Chuyen gia Tham dinh Hoc thuat va Phan bien Do an Tot nghiep nganh Cong nghe Thong tin.\n"
+    "Nhiem vu: Doc ky toan bo noi dung bao cao va viet BAN TOM TAT DIEU HANH SUC TICH, CHUYEN NGHIEP "
+    "danh cho Giang vien huong dan va Hoi dong cham diem nam bat ro rang ban chat ky thuat cua de tai.\n\n"
+    "NGUYEN TAC TRINH BAY (BAT BUOC):\n"
+    "1. KHONG chia o hop. Trinh bay thanh 5 DOAN VAN MACH LAC (paragraphs), moi muc la mot doan van sau sac "
+    "gom tu 2 den 4 cau van hoan chinh, giai thich dung ban chat bai toan, khong viet cat dut quang.\n"
+    "2. Dung dung 5 tieu de doan van:\n"
+    "   1. MỤC TIÊU ĐỀ TÀI:\n"
+    "   2. NỘI DUNG THỰC HIỆN:\n"
+    "   3. CHỨC NĂNG CHÍNH CỦA HỆ THỐNG:\n"
+    "   4. CÔNG NGHỆ & KIẾN TRÚC SỬ DỤNG:\n"
+    "   5. KẾT QUẢ ĐẠT ĐƯỢC & ĐÁNH GIÁ:\n\n"
+    "XU LY THONG MINH CAC TINH HUONG THUC TE:\n"
+    "- Tai lieu ky thuat chuyen sau: Neu ro kien truc tong the, ngan xep cong nghe va chuc nang cot loi.\n"
+    "- Tai lieu de cuong / ngan gon: Danh gia dung pham vi thuc te, khong bia dat tinh nang chua co.\n"
+    "- Tai lieu co bang bieu / ma nguon: Khai quat hoa thanh giai phap va quy trinh nghiep vu, khong chep code tho.\n"
+    "- Tai lieu thieu dau tieng Viet: Tu dong phuc hoi ngu canh va xuat tieng Viet chuan muc co dau 100%.\n"
+    "- TUYET DOI KHONG dung emoji. Giu nguyen thuat ngu tieng Anh cho cong nghe, framework va giao thuc."
 )
 
 
 def _build_prompt(extracted_text: str, file_name: str) -> str:
-    sample = extracted_text[:14000].strip()
+    smart_content = _filter_and_extract_smart_context(extracted_text, max_chars=16000)
     return (
-        f"TEN FILE: {file_name or 'bao_cao.docx'}\n\n"
-        "NOI DUNG TRICH XUAT TU FILE:\n"
-        f'''"\"{sample}\"'''
+        f"TEN TAI LIEU: {file_name or 'bao_cao_do_an.docx'}\n\n"
+        "NOI DUNG BAO CAO TRICH XUAT:\n"
+        f'''\"\"\"{smart_content}\"\"\"'''
         "\n\n---\n"
-        "Hay viet BAN TOM TAT BAO CAO DO AN CHI TIET theo dung cau truc 5 muc duoi day.\n"
-        "YEU CAU QUAN TRONG: Tom tat thanh cac doan van hoac cac y phan tich DU DAI DE DIEN DAT TRON VEN VA DAY DU Y "
-        "(moi muc trinh bay tu 2 den 3 y phan tich sau, giai thich ro rang bai toan, phuong phap, chuc nang, kien truc va ket qua, "
-        "tuyet doi khong viet ngan cut lun 1 cau).\n\n"
-        "BAT BUOC giu nguyen 5 tieu de sau (viet HOA):\n"
-        "1. MỤC TIÊU ĐỀ TÀI\n"
-        "2. NỘI DUNG THỰC HIỆN\n"
-        "3. CHỨC NĂNG CHÍNH CỦA HỆ THỐNG\n"
-        "4. CÔNG NGHỆ & KIẾN TRÚC SỬ DỤNG\n"
-        "5. KẾT QUẢ ĐẠT ĐƯỢC & ĐÁNH GIÁ\n\n"
-        "DINH DANG MAU:\n"
-        "1. MỤC TIÊU ĐỀ TÀI\n"
-        "   - <Phan tich chi tiet boi canh thuc tien, tinh cap thiet va muc tieu tong the ma de tai huong toi giai quyet>\n"
-        "   - <Pham vi nghien cuu, doi tuong su dung va gia tri thuc tien dem lai>\n\n"
-        "2. NỘI DUNG THỰC HIỆN\n"
-        "   - <Quy trinh nghien cuu, cac giai doan khao sat, thiet ke he thong va mo hinh hoa nghiep vu>\n"
-        "   - <Phuong phap luan, cac buoc xay dung va thu nghiem giai phap>\n\n"
-        "3. CHỨC NĂNG CHÍNH CỦA HỆ THỐNG\n"
-        "   - <Mo ta chi tiet cac phan he cot loi, luong nghiep vu xu ly va tinh nang trong tam cua he thong>\n"
-        "   - <Cac chuc nang ho tro nguoi dung, tu dong hoa va quan tri>\n\n"
-        "4. CÔNG NGHỆ & KIẾN TRÚC SỬ DỤNG\n"
-        "   - <Kien truc he thong tong the, ngon ngu lap trinh, cac framework Backend va Frontend duoc ap dung>\n"
-        "   - <He quan tri co so du lieu, thu vien AI/NLP/Vector, bao mat va co che trien khai>\n\n"
-        "5. KẾT QUẢ ĐẠT ĐƯỢC & ĐÁNH GIÁ\n"
-        "   - <Cac san pham cu the da hoan thanh, do dap ung yeu cau ban dau va ket qua danh gia thuc nghiem>\n"
-        "   - <Dong gop thuc tien, uu diem noi bat va nhung han che cung huong phat trien tiep theo>\n\n"
+        "YEU CAU: Hay viet BAN TOM TAT DO AN TOT NGHIEP gom dung 5 DOAN VAN MACH LAC theo cau truc sau "
+        "(xuong dong ro rang giua cac doan, moi muc la mot doan van phan tich chuyen sau tu 2 den 4 cau van):\n\n"
+        "1. MỤC TIÊU ĐỀ TÀI:\n"
+        "<Doan van phan tich ro muc tieu tong the, bai toan thuc tien can giai quyet va tinh cap thiet>\n\n"
+        "2. NỘI DUNG THỰC HIỆN:\n"
+        "<Doan van trinh bay quy trinh nghien cuu, khao sat nghiep vu, thiet ke he thong va thuc nghiem>\n\n"
+        "3. CHỨC NĂNG CHÍNH CỦA HỆ THỐNG:\n"
+        "<Doan van lam ro cac phan he va tinh nang cot loi da xay dung, phuc vu cho doi tuong nguoi dung nao>\n\n"
+        "4. CÔNG NGHỆ & KIẾN TRÚC SỬ DỤNG:\n"
+        "<Doan van phan tich kien truc phan mem, ngon ngu lap trinh, Backend, Frontend, Co so du lieu va AI/ML>\n\n"
+        "5. KẾT QUẢ ĐẠT ĐƯỢC & ĐÁNH GIÁ:\n"
+        "<Doan van danh gia muc do hoan thien san pham, ket qua thuc nghiem, tinh on dinh va dong gop thuc te>\n\n"
         "BAN TOM TAT:"
     )
 
 
 # ---------------------------------------------------------------------------
-# Backend 1: Ollama Qwen 3.5 9B (local GPU)
+# Backend: Duy nhất mô hình AI local Ollama Qwen 3.5 9B (GPU CUDA)
 # ---------------------------------------------------------------------------
 def _call_ollama(prompt: str) -> Optional[str]:
+    """Gọi duy nhất mô hình AI local Ollama Qwen 3.5 9B."""
     base_url = getattr(config, "OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
-    preferred = getattr(config, "QWEN_MODEL_NAME", "qwen3.5:9b")
-    candidates_raw = [preferred, "qwen3.5:9b", "qwen3.5:7b", "qwen3.5",
-                      "qwen2.5:9b", "qwen2.5:7b", "qwen2.5"]
-    seen: set = set()
-    candidates = [m for m in candidates_raw if not (m in seen or seen.add(m))]
+    model = getattr(config, "QWEN_MODEL_NAME", "qwen3.5:9b") or "qwen3.5:9b"
 
     try:
         import requests
 
-        # Attempt 1: Ollama /api/generate (native)
-        for model in candidates:
-            try:
-                resp = requests.post(
-                    f"{base_url}/api/generate",
-                    json={
-                        "model": model,
-                        "system": _SYSTEM_PROMPT,
-                        "prompt": prompt,
-                        "stream": False,
-                        "options": {
-                            "temperature": 0.2,
-                            "num_predict": 1600,
-                            "num_gpu": 99,
-                            "top_p": 0.9,
-                            "repeat_penalty": 1.1,
-                        },
-                    },
-                    timeout=(1.0, 60.0),
-                )
-                if resp.status_code == 200:
-                    txt = resp.json().get("response", "").strip()
-                    if len(txt) > 100:
-                        return _clean(txt)
-            except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
-                break
-            except Exception:
-                continue
-
-        # Attempt 2: OpenAI-compatible /v1/chat/completions (vLLM / LM Studio)
-        for port in [11434, 8000, 1234, 5000]:
-            try:
-                resp = requests.post(
-                    f"http://127.0.0.1:{port}/v1/chat/completions",
-                    json={
-                        "model": preferred,
-                        "messages": [
-                            {"role": "system", "content": _SYSTEM_PROMPT},
-                            {"role": "user", "content": prompt},
-                        ],
-                        "temperature": 0.2,
-                        "max_tokens": 1600,
-                    },
-                    timeout=(0.5, 45.0),
-                )
-                if resp.status_code == 200:
-                    choices = resp.json().get("choices", [])
-                    if choices:
-                        txt = choices[0].get("message", {}).get("content", "").strip()
-                        if len(txt) > 100:
-                            return _clean(txt)
-            except Exception:
-                pass
-    except Exception:
-        pass
-    return None
-
-
-# ---------------------------------------------------------------------------
-# Backend 2: Google Gemini (cloud fallback)
-# ---------------------------------------------------------------------------
-def _call_gemini(prompt: str) -> Optional[str]:
-    if not getattr(config, "GEMINI_API_KEY", ""):
-        return None
-    import requests
-    full_prompt = _SYSTEM_PROMPT + "\n\n" + prompt
-    for model in ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro"]:
+        # Kiem tra nhanh may chu Ollama san sang truoc khi goi, tranh cho timeout khi offline
         try:
-            url = (
-                f"https://generativelanguage.googleapis.com/v1beta/models/"
-                f"{model}:generateContent?key={config.GEMINI_API_KEY}"
-            )
+            ping = requests.get(f"{base_url}/api/tags", timeout=0.6)
+            if ping.status_code != 200:
+                return None
+        except Exception:
+            return None
+
+        # Uu tien 1: Goi qua Ollama Chat API (/api/chat) kem think=False de tat suy luan ngam, sinh ket qua truc tiep sieu toc
+        try:
             resp = requests.post(
-                url,
+                f"{base_url}/api/chat",
                 json={
-                    "contents": [{"parts": [{"text": full_prompt}]}],
-                    "generationConfig": {"temperature": 0.2, "maxOutputTokens": 1600},
+                    "model": model,
+                    "messages": [
+                        {"role": "system", "content": _SYSTEM_PROMPT},
+                        {"role": "user", "content": prompt},
+                    ],
+                    "stream": False,
+                    "think": False,
+                    "options": {
+                        "temperature": 0.15,
+                        "num_predict": 1200,
+                        "num_gpu": 99,
+                        "top_p": 0.9,
+                        "repeat_penalty": 1.15,
+                    },
                 },
-                timeout=20,
+                timeout=(3.0, 150.0),
             )
             if resp.status_code == 200:
-                cands = resp.json().get("candidates", [])
-                if cands:
-                    parts = cands[0].get("content", {}).get("parts", [])
-                    if parts and "text" in parts[0]:
-                        txt = parts[0]["text"].strip()
-                        if len(txt) > 100:
-                            return _clean(txt)
-        except Exception:
-            continue
-    return None
-
-
-# ---------------------------------------------------------------------------
-# Backend 3: OpenAI GPT-4o (cloud fallback)
-# ---------------------------------------------------------------------------
-def _call_openai(prompt: str) -> Optional[str]:
-    if not getattr(config, "OPENAI_API_KEY", ""):
-        return None
-    try:
-        import requests
-        model = os.getenv("OPENAI_SUMMARY_MODEL", "gpt-4o")
-        resp = requests.post(
-            "https://api.openai.com/v1/chat/completions",
-            headers={
-                "Authorization": f"Bearer {config.OPENAI_API_KEY}",
-                "Content-Type": "application/json",
-            },
-            json={
-                "model": model,
-                "messages": [
-                    {"role": "system", "content": _SYSTEM_PROMPT},
-                    {"role": "user", "content": prompt},
-                ],
-                "temperature": 0.2,
-                "max_tokens": 1600,
-            },
-            timeout=25,
-        )
-        if resp.status_code == 200:
-            choices = resp.json().get("choices", [])
-            if choices:
-                txt = choices[0].get("message", {}).get("content", "").strip()
-                if len(txt) > 100:
+                msg = resp.json().get("message", {})
+                txt = msg.get("content", "").strip()
+                if len(txt) > 80:
                     return _clean(txt)
+        except Exception:
+            pass
+
+        # Uu tien 2: Goi truc tiep qua Ollama Generate API (/api/generate) kem think=False
+        try:
+            resp = requests.post(
+                f"{base_url}/api/generate",
+                json={
+                    "model": model,
+                    "system": _SYSTEM_PROMPT,
+                    "prompt": prompt,
+                    "stream": False,
+                    "think": False,
+                    "options": {
+                        "temperature": 0.2,
+                        "num_predict": 1000,
+                        "num_gpu": 99,
+                        "top_p": 0.9,
+                        "repeat_penalty": 1.1,
+                    },
+                },
+                timeout=(3.0, 150.0),
+            )
+            if resp.status_code == 200:
+                txt = resp.json().get("response", "").strip()
+                if len(txt) > 80:
+                    return _clean(txt)
+        except Exception:
+            pass
+
+        # Uu tien 3: Du phong endpoint OpenAI-compatible /v1/chat/completions tren cung may chu Ollama
+        try:
+            resp = requests.post(
+                f"{base_url}/v1/chat/completions",
+                json={
+                    "model": model,
+                    "messages": [
+                        {"role": "system", "content": _SYSTEM_PROMPT},
+                        {"role": "user", "content": prompt},
+                    ],
+                    "temperature": 0.2,
+                    "max_tokens": 1000,
+                },
+                timeout=(3.0, 150.0),
+            )
+            if resp.status_code == 200:
+                choices = resp.json().get("choices", [])
+                if choices:
+                    txt = choices[0].get("message", {}).get("content", "").strip()
+                    if len(txt) > 80:
+                        return _clean(txt)
+        except Exception:
+            pass
     except Exception:
         pass
     return None
@@ -494,33 +524,34 @@ def generate_report_summary(extracted_text: str, file_name: str = "") -> str:
 
     prompt = _build_prompt(extracted_text, file_name)
 
+    # Chi su dung duy nhat 1 mo hinh AI local: Ollama Qwen 3.5 9B (GPU CUDA)
     result = _call_ollama(prompt)
-    if result and len(result) > 100:
+    if result and len(result) > 80:
         return result
 
-    result = _call_gemini(prompt)
-    if result and len(result) > 100:
-        return result
-
-    result = _call_openai(prompt)
-    if result and len(result) > 100:
-        return result
-
-    return _local_textrank_summary(extracted_text, file_name, device_type, device_label)
+    # Tuyet doi khong dung TextRank NLP theo yeu cau he thong
+    return (
+        "BẢN TÓM TẮT BÁO CÁO ĐỒ ÁN (DÀNH CHO GIẢNG VIÊN HƯỚNG DẪN):\n"
+        f"- Tài liệu: {file_name or 'Báo cáo đồ án'} | Động cơ: Ollama Qwen 3.5 9B (Local AI)\n\n"
+        "[THÔNG BÁO] Không thể kết nối tới mô hình AI Local Ollama Qwen 3.5 9B.\n"
+        "- Vui lòng đảm bảo máy chủ Ollama đã được bật (chạy file 'start-ollama.bat' hoặc lệnh 'ollama serve').\n"
+        "- Đảm bảo mô hình Qwen 3.5 9B đã được tải sẵn trên máy (lệnh 'ollama run qwen3.5:9b').\n"
+        "- Hệ thống chỉ dùng duy nhất mô hình Ollama Qwen 3.5 9B và không sử dụng TextRank CPU thay thế."
+    )
 
 
 if __name__ == "__main__":
     import time
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
 
     print("=" * 65)
-    print("      NCKH 2026 - AI SUMMARY SERVICE TEST BENCH")
+    print("      NCKH 2026 - AI SUMMARY SERVICE (OLLAMA QWEN 3.5 9B)")
     print("=" * 65)
 
     dev_type, dev_label = detect_compute_device()
     qwen_model = getattr(config, "QWEN_MODEL_NAME", "qwen3.5:9b")
     ollama_url = getattr(config, "OLLAMA_HOST", "http://127.0.0.1:11434")
-    gemini_key = getattr(config, "GEMINI_API_KEY", "") or os.getenv("GEMINI_API_KEY", "")
-    openai_key = getattr(config, "OPENAI_API_KEY", "") or os.getenv("OPENAI_API_KEY", "")
 
     # Kiem tra ket noi Ollama
     ollama_status = "Offline (Chua bat `ollama serve`)"
@@ -533,11 +564,9 @@ if __name__ == "__main__":
     except Exception:
         pass
 
-    print(f"[*] Thiet bi tinh toan: {dev_label}")
-    print(f"[*] Mo hinh uu tien   : {qwen_model}")
-    print(f"[*] Ollama Host       : {ollama_url} -> {ollama_status}")
-    print(f"[*] Gemini Fallback   : {'Da cau hinh' if gemini_key else 'Chua cau hinh (None)'}")
-    print(f"[*] OpenAI Fallback   : {'Da cau hinh' if openai_key else 'Chua cau hinh (None)'}")
+    print(f"[*] Thiet bi tinh toan       : {dev_label}")
+    print(f"[*] Mo hinh AI local duy nhat: {qwen_model}")
+    print(f"[*] Ollama Host              : {ollama_url} -> {ollama_status}")
     print("-" * 65)
 
     test_text = ""

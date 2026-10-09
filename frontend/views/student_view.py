@@ -18,16 +18,22 @@ def render_student_view(user: dict):
         </div>
     """, unsafe_allow_html=True)
 
-    # Use a persistent tab key and on_change='ignore' so rerun doesn't reset to Tab 1.
-    # After a successful upload we store '_active_tab' so the default tab can be restored.
-    if "_active_tab" not in st.session_state:
-        st.session_state["_active_tab"] = "Đề tài khả dụng"
+    student_tab_labels = [
+        "Đề tài khả dụng",
+        "Đề tài của tôi & Báo cáo",
+        "Đề xuất đề tài mới",
+        "Trợ lý AI (RAG)",
+        "Thông báo",
+    ]
+    if "_pending_student_tab" in st.session_state:
+        st.session_state["student_tabs"] = st.session_state.pop("_pending_student_tab")
+    elif "student_tabs" not in st.session_state or st.session_state["student_tabs"] not in student_tab_labels:
+        st.session_state["student_tabs"] = student_tab_labels[0]
 
     tab1, tab2, tab3, tab4, tab5 = st.tabs(
-        ["Đề tài khả dụng", "Đề tài của tôi & Báo cáo", "Đề xuất đề tài mới", "Trợ lý AI (RAG)", "Thông báo"],
-        default=st.session_state["_active_tab"],
+        student_tab_labels,
         key="student_tabs",
-        on_change="ignore",
+        on_change="rerun",
     )
 
     # Initialise upload counter used to reset the file_uploader widget key after submit
@@ -266,8 +272,8 @@ def render_student_view(user: dict):
                                 # Rotate key so the file_uploader widget is recreated (cleared)
                                 st.session_state["_upload_counter"] += 1
                                 # Stay on Tab 2 after rerun
-                                st.session_state["_active_tab"] = "Đề tài của tôi & Báo cáo"
-                                st.session_state["_upload_msg"] = ("success", f"Nộp báo cáo thành công! Tệp tin '{uploaded_file.name}' đã được gửi đến Giảng viên hướng dẫn.")
+                                st.session_state["_pending_student_tab"] = "Đề tài của tôi & Báo cáo"
+                                st.session_state["_upload_msg"] = ("success", f"Nộp báo cáo thành công! Tệp tin '{uploaded_file.name}' đã được lưu trữ an toàn. Máy chủ đang tự động kích hoạt AI phân tích và tóm tắt ngầm.")
                                 st.rerun()
                             else:
                                 st.error(f"Lỗi tải lên: {res}")

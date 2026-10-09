@@ -12,38 +12,71 @@
 
 ## 📖 1. Giới thiệu tổng quan
 
-**Hệ thống Quản lý Đề tài & Báo cáo Tốt nghiệp Thông minh** là giải pháp phần mềm toàn diện phục vụ quản lý đồ án tốt nghiệp, khóa luận, đề tài nghiên cứu khoa học (NCKH) tại các trường đại học. 
+**Hệ thống Quản lý Đề tài & Báo cáo Tốt nghiệp Thông minh** là giải pháp phần mềm toàn diện phục vụ quản lý đồ án tốt nghiệp, khóa luận, niên luận và đề tài nghiên cứu khoa học (NCKH) tại các trường đại học, ứng dụng thí điểm tại **Khoa Công nghệ thông tin - Trường Đại học Kỹ thuật - Công nghệ Cần Thơ**.
 
-Hệ thống cung cấp quy trình khép kín với **3 phân hệ người dùng độc lập** (Sinh viên, Giảng viên, Quản trị viên), tích hợp các giải pháp **Trí tuệ nhân tạo (AI)** và **Xử lý ngôn ngữ tự nhiên (NLP)** tiên tiến:
-- 🤖 **AI Tóm tắt đồ án tự động (AI Report Summary)**: Trích xuất nội dung từ tệp PDF/Word/ODT và phân tích ra 5 mục cấu trúc chuyên nghiệp bằng mô hình ngôn ngữ lớn **Qwen 3.5 9B (CUDA GPU Acceleration)** kết hợp thuật toán **TextRank NLP Engine**.
-- 🔍 **Kiểm tra đề tài tương tự (Topic Similarity Engine)**: Sử dụng mô hình **Multilingual Sentence Transformer** vector hóa ngữ nghĩa 384 chiều và xếp hạng khoảng cách **Cosine Similarity** nhằm ngăn chặn hiện tượng trùng lặp ý tưởng nghiên cứu giữa các sinh viên.
-- 🛡️ **Kiểm tra trùng lặp văn bản báo cáo (Turnitin Engine)**: Phát hiện sao chép, đối chiếu chéo cấp độ câu và token ngữ nghĩa giữa các báo cáo nộp trên hệ thống.
-- 💬 **Trợ lý hỏi đáp tài liệu đồ án (RAG Chatbot)**: Ứng dụng mô hình **Retrieval-Augmented Generation** kết hợp cơ sở dữ liệu vector **Qdrant** và **LangChain** cho phép sinh viên tra cứu ngữ cảnh trực tiếp từ quy định, biểu mẫu và tài liệu đồ án.
-- 🔐 **Bảo mật chuẩn công nghiệp**: Băm mật khẩu bằng thuật toán **Argon2id** (đạt giải quán quân cuộc thi PHC), cơ chế khóa tài khoản chống Brute-force, hỗ trợ đăng nhập **Google OAuth 2.0**.
+Hệ thống cung cấp chu trình học vụ khép kín với **3 phân hệ người dùng độc lập** (Sinh viên, Giảng viên, Quản trị viên), tích hợp sâu các công nghệ **Trí tuệ nhân tạo (AI)** và **Xử lý ngôn ngữ tự nhiên (NLP)** tiên tiến:
+
+- 🤖 **AI Tóm tắt đồ án tự động (AI Report Summary Engine)**: Bóc tách tự động nội dung tệp báo cáo PDF/DOCX/ODT và phân tích thành 5 mục cấu trúc khoa học (*Mục tiêu, Phương pháp, Chức năng chính, Công nghệ, Kết quả*) bằng mô hình ngôn ngữ lớn **Qwen 3.5 9B (CUDA GPU Acceleration)** kết hợp thuật toán đồ thị **TextRank NLP Engine** chạy trên tensor GPU.
+- 🔍 **Kiểm tra đề tài tương tự (Topic Similarity Engine)**: Ứng dụng mô hình **Multilingual Sentence Transformer** vector hóa ngữ nghĩa đa chiều (384D) kết hợp xếp hạng khoảng cách **Cosine Similarity** và cơ chế lưu đệm vector (Vector Caching) trong CSDL nhằm ngăn chặn hiện tượng trùng lặp ý tưởng nghiên cứu giữa các sinh viên.
+- 🛡️ **Kiểm tra sao chép văn bản báo cáo (Turnitin Engine)**: Phát hiện sao chép tài liệu, đối chiếu chéo cấp độ câu và token ngữ nghĩa tiếng Việt (chuẩn hóa Unicode NFD, lọc stop words, ánh xạ từ đồng nghĩa IT, Jaccard mở rộng có Domain Bonus).
+- 💬 **Trợ lý hỏi đáp tài liệu đồ án (RAG Chatbot)**: Ứng dụng mô hình **Retrieval-Augmented Generation** kết hợp cơ sở dữ liệu vector **Qdrant (lập chỉ mục HNSW)** và **LangChain** cho phép sinh viên tra cứu ngữ cảnh trực tiếp từ quy chế đào tạo, biểu mẫu và tài liệu đồ án.
+- 🔐 **Bảo mật chuẩn công nghiệp**: Băm mật khẩu bằng thuật toán **Argon2id** (đạt giải quán quân cuộc thi quốc tế PHC), cơ chế nâng cấp mật khẩu ngầm (Transparent Migration), cơ chế khóa tài khoản chống Brute-force (khóa 15 phút sau 5 lần nhập sai), hỗ trợ đăng nhập một chạm qua **Google OAuth 2.0**.
+- 📊 **Quản lý học vụ & Xuất báo cáo Excel**: Hỗ trợ đầy đủ nghiệp vụ quản lý Khoa, Bộ môn, Lớp, Học kỳ, phân công đề tài, nộp báo cáo theo giai đoạn, chấm điểm hướng dẫn/hội đồng và xuất bảng điểm trực tiếp ra file Excel `.xlsx` chuẩn học vụ.
 
 ---
 
-## 🛠️ 2. Toàn bộ Công nghệ Sử dụng (Full Tech Stack)
+## 🏛️ 2. Kiến trúc Hệ thống & Sơ đồ Hoạt động
 
-Hệ thống được xây dựng 100% bằng ngôn ngữ **Python**, kiến trúc phân tách rõ ràng giữa **FastAPI (RESTful API Backend)** và **Streamlit (Giao diện Web tương tác cao)**.
+Hệ thống được thiết kế theo kiến trúc phân tầng hiện đại (**Layered Architecture**), phân tách hoàn toàn giữa giao diện người dùng và máy chủ xử lý dữ liệu:
 
-| Thành phần | Công nghệ / Thư viện | Phiên bản | Vai trò & Mục đích sử dụng |
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                      PRESENTATION LAYER (FRONTEND)                    │
+│   Streamlit Web Interface (Reactive State, Pure CSS Design Tokens)     │
+│   ┌─────────────────────┬─────────────────────┬────────────────────┐   │
+│   │   Sinh viên Portal  │ Giảng viên Portal   │  Quản trị Portal   │   │
+│   └─────────────────────┴─────────────────────┴────────────────────┘   │
+└───────────────────────────────────┬────────────────────────────────────┘
+                                    │ HTTP / RESTful API JSON
+┌───────────────────────────────────▼────────────────────────────────────┐
+│                    API GATEWAY & APPLICATION BACKEND                   │
+│          FastAPI Server (Uvicorn ASGI, Async Event Loop, Pydantic)     │
+│   ┌────────────────────────────────────────────────────────────────┐   │
+│   │ Routers: /auth, /users, /topics, /proposals, /reports,         │   │
+│   │          /turnitin, /grades, /academic, /config, /notifications│   │
+│   └────────────────────────────────────────────────────────────────┘   │
+└──────────────┬───────────────────────────────┬─────────────────────────┘
+               │                               │
+┌──────────────▼─────────────┐   ┌─────────────▼─────────────────────────┐
+│     AI & NLP SERVICES      │   │          DATA ACCESS LAYER            │
+│  - Qwen 3.5 9B (CUDA)      │   │  - Database Agnostic Engine           │
+│  - TextRank (PyTorch CUDA) │   │  - MySQL / MariaDB (PyMySQL)          │
+│  - Sentence-BERT 384D      │   │  - PostgreSQL (psycopg2)              │
+│  - Turnitin Jaccard & NFD  │   │  - SQLite Nhúng (tttn_local.db)       │
+│  - Qdrant Vector DB (HNSW) │   │  - OpenPyXL Report Exporter           │
+└────────────────────────────┘   └───────────────────────────────────────┘
+```
+
+---
+
+## 🛠️ 3. Toàn bộ Công nghệ Sử dụng (Full Tech Stack)
+
+Hệ thống được xây dựng 100% bằng hệ sinh thái ngôn ngữ **Python**, phân chia rõ ràng thành các tầng công nghệ chuyên biệt:
+
+| Phân tầng | Công nghệ / Thư viện | Phiên bản | Vai trò & Mục đích sử dụng |
 |---|---|---|---|
-| **Backend Core** | `fastapi` | `>=0.115.0` | Framework RESTful API hiệu năng cao, bất đồng bộ (async), tự động sinh tài liệu Swagger/OpenAPI |
+| **Backend Core** | `fastapi` | `>=0.115.0` | Framework RESTful API hiệu năng cao, bất đồng bộ (async), tự động sinh tài liệu OpenAPI / Swagger UI |
 | | `uvicorn[standard]` | `>=0.30.0` | Máy chủ ASGI tốc độ cao, hỗ trợ HTTP/1.1 và WebSockets |
 | | `pydantic` | `>=2.9.0` | Kiểm thực dữ liệu nghiêm ngặt (data validation & parsing) theo schema type hints |
 | | `python-multipart` | `>=0.0.12` | Hỗ trợ tiếp nhận multipart/form-data upload tệp tin báo cáo |
-| | `requests` | `>=2.32.0` | Giao tiếp HTTP client kết nối các mô hình AI API và Ollama |
+| | `requests` | `>=2.32.0` | Giao tiếp HTTP client kết nối các mô hình AI API và máy chủ Ollama |
 | | `python-dotenv` | `>=1.0.1` | Tự động đọc cấu hình môi trường từ file `.env` |
-| **Frontend UI** | `streamlit` | `>=1.39.0` | Nền tảng xây dựng Web App dữ liệu tương tác nhanh, reactive state, đa vai trò người dùng |
+| **Frontend UI** | `streamlit` | `>=1.39.0` | Nền tảng xây dựng Web App dữ liệu tương tác nhanh, reactive session state, đa phân hệ người dùng |
 | | `st.html` & CSS Tokens | Pure CSS | Hệ thống giao diện hiện đại với CSS Design Tokens (`frontend/styles.py`, `frontend/admin.css`) |
-| | Dynamic Formatter | Custom | Bộ kết xuất thẻ tóm tắt AI thông minh đa sắc màu (`frontend/summary_formatter.py`) |
-| **AI & NLP Engine** | `Ollama` | Local Server | Động cơ suy luận cục bộ chạy mô hình **Qwen 3.5 9B / 7B / 2.5** tăng tốc qua **NVIDIA CUDA GPU** |
-| | `Google Gemini API` | REST API | Dự phòng đám mây 1 (Cloud Fallback 1) sử dụng mô hình Gemini 1.5 Flash |
-| | `OpenAI API` | REST API | Dự phòng đám mây 2 (Cloud Fallback 2) sử dụng mô hình GPT-4o |
-| | `PyTorch` (`torch`) | Tensor Core | Tăng tốc ma trận đồ thị TextRank trên GPU NVIDIA RTX với toán tử tensor |
+| **AI & NLP Engine** | `Ollama` | Local Server | Động cơ suy luận cục bộ chạy duy nhất 1 mô hình **Qwen 3.5 9B** tăng tốc qua **NVIDIA CUDA GPU** (100% On-premise, bảo mật tuyệt đối) |
+| | `PyTorch` (`torch`) | Tensor Core | Tăng tốc ma trận đồ thị TextRank trên GPU NVIDIA RTX (Dự phòng thuật toán ngoại tuyến) |
 | | `numpy` | `>=1.26.0` | Tính toán đại số tuyến tính, chuẩn hóa ma trận phân phối xác suất PageRank |
-| **Vector & Similarity** | `sentence-transformers` | `>=5.1,<6` | Tải và chạy mô hình `paraphrase-multilingual-MiniLM-L12-v2` chuyển đổi văn bản sang vector 384D |
+| **Vector & Similarity**| `sentence-transformers` | `>=5.1,<6` | Tải và chạy mô hình `paraphrase-multilingual-MiniLM-L12-v2` chuyển đổi văn bản sang vector 384D |
 | | `qdrant-client` | `>=1.12.0` | Cơ sở dữ liệu vector Qdrant lưu trữ nhúng cục bộ (`qdrant_storage/`) hoặc remote server |
 | | `langchain` | `>=0.3.0` | Framework điều phối pipeline RAG (phân mảnh văn bản, nhúng vector, truy vấn ngữ cảnh) |
 | **Document Parsers** | `pymupdf` (`fitz`) | `>=1.24.0` | Thư viện C++ tốc độ cao trích xuất văn bản từ tệp PDF, giải nén stream tài liệu |
@@ -59,9 +92,155 @@ Hệ thống được xây dựng 100% bằng ngôn ngữ **Python**, kiến tr�
 
 ---
 
-## 🧠 3. Toàn bộ Thuật toán Cốt lõi & Mô hình Toán học
+## 📱 4. Chi tiết Toàn bộ Chức năng theo Phân hệ Người dùng
 
-### 3.1. Thuật toán Tóm tắt Văn bản Trích xuất (TextRank Extractive Summarizer)
+Hệ thống được phân quyền nghiêm ngặt theo 3 nhóm đối tượng sử dụng với các chức năng chi tiết như sau:
+
+### 4.1. Phân hệ Sinh viên (Student Portal)
+Sinh viên truy cập và thao tác qua 5 tab chức năng chính:
+1. **Đề tài khả dụng**:
+   - Tra cứu danh bạ đề tài đang mở trong học kỳ hiện tại, lọc theo Bộ môn / Chuyên ngành, Giảng viên hướng dẫn hoặc từ khóa.
+   - Xem chi tiết mô tả, mục tiêu, yêu cầu công nghệ và số lượng sinh viên tối đa của từng đề tài.
+   - Đăng ký đồ án trực tuyến với hộp thoại xác nhận (Modal Dialog), tự động chuyển trạng thái `Chờ giảng viên duyệt`.
+   - Cơ chế bảo vệ: Mỗi sinh viên chỉ đăng ký 1 đề tài; tự động ẩn các đề tài khác khi đã gửi đăng ký; cho phép hủy đăng ký khi giảng viên chưa duyệt.
+2. **Đề tài của tôi & Báo cáo tiến độ**:
+   - Theo dõi trạng thái đề tài chính thức (Đã duyệt / Chờ duyệt / Đã hoàn thành).
+   - Nộp báo cáo tiến độ theo từng giai đoạn học vụ: hỗ trợ tải lên đa định dạng tệp tin (`.pdf`, `.docx`, `.odt`). Quy trình nộp bất đồng bộ tức thì (Non-blocking Asynchronous Submission): sinh viên nhận phản hồi nộp thành công ngay lập tức (< 0.2s), tệp tin được lưu trữ an toàn, máy chủ tự động kích hoạt luồng AI chạy ngầm để bóc tách văn bản, tóm tắt và lập chỉ mục RAG mà không bắt sinh viên phải chờ đợi.
+   - Theo dõi lịch sử các lần nộp bài, xem phản hồi, nhận xét chi tiết của Giảng viên hướng dẫn.
+   - Xem điểm đánh giá tiến độ và điểm tổng kết hội đồng bảo vệ.
+3. **Đề xuất đề tài mới**:
+   - Cho phép sinh viên tự đề xuất ý tưởng nghiên cứu gửi trực tiếp đến Giảng viên mong muốn.
+   - Biểu mẫu đề xuất gồm: Tên đề tài, Giảng viên hướng dẫn, Chuyên ngành, Mục tiêu, Mô tả chi tiết và Công nghệ dự kiến.
+   - Tích hợp kiểm tra sơ bộ độ trùng lặp ngữ nghĩa với các đề tài cũ trước khi nộp.
+4. **Trợ lý AI (RAG Chatbot)**:
+   - Trò chuyện và hỏi đáp trực tiếp về quy chế thực tập tốt nghiệp, hướng dẫn viết báo cáo, các mốc thời gian và biểu mẫu học vụ.
+   - Ứng dụng kỹ thuật RAG truy xuất ngữ cảnh chính xác từ tài liệu với dẫn chứng cụ thể.
+5. **Thông báo**:
+   - Nhận thông báo tự động từ Giảng viên hướng dẫn và các thông báo chung từ Quản trị viên/Khoa.
+
+---
+
+### 4.2. Phân hệ Giảng viên (Teacher Portal)
+Giảng viên quản trị hoạt động học vụ thông qua 6 tab chuyên biệt:
+1. **Bảng điều khiển (Dashboard)**:
+   - Thống kê tổng quan nhanh: Tổng số đề tài phụ trách, số sinh viên đang hướng dẫn, số báo cáo đã nộp, số đề xuất chờ duyệt.
+   - Khu vực xử lý nhanh: Xem danh sách sinh viên đăng ký đề tài đang chờ phê duyệt (nút bấm Phê duyệt hoặc Từ chối ngay trên bảng).
+2. **Đề tài hướng dẫn**:
+   - Xem toàn bộ danh mục đề tài do mình phụ trách.
+   - Quản lý danh sách sinh viên trực thuộc từng đề tài, xóa sinh viên khỏi đề tài khi cần thiết để nhường chỗ cho sinh viên khác.
+3. **Tạo đề tài mới & Kiểm tra trùng lặp thời gian thực**:
+   - Khởi tạo đề tài mới với các thông tin: Tiêu đề, Học kỳ, Chuyên ngành, Số lượng sinh viên tối đa, Mô tả, Mục tiêu.
+   - **Tích hợp Topic Similarity Engine**: Tự động vector hóa và tính điểm Cosine Similarity với các đề tài đã có trong CSDL; cảnh báo trực quan tỷ lệ % trùng lặp nếu $\ge 0.60$ để Giảng viên điều chỉnh tính mới của đề tài.
+4. **Duyệt đề xuất đề tài từ sinh viên**:
+   - Tiếp nhận các đề xuất đề tài do sinh viên tự khởi xướng gửi đến Giảng viên.
+   - Xem chi tiết nội dung đề xuất và đưa ra quyết định: Phê duyệt (chuyển thành đề tài chính thức) hoặc Từ chối (kèm lý do phản hồi).
+5. **Đánh giá & Tóm tắt báo cáo thông minh**:
+   - Xem danh sách báo cáo tiến độ do sinh viên nộp kèm tệp gốc và nội dung văn bản bóc tách tự động.
+   - **Kích hoạt AI Tóm tắt đồ án**: Chạy mô hình Qwen 3.5 9B GPU (hoặc TextRank ngoại tuyến) để tự động sinh thẻ tóm tắt 5 mục (*Mục tiêu, Phương pháp, Chức năng, Công nghệ, Kết quả*).
+   - **Kích hoạt Turnitin Engine**: Quét đối chiếu chéo với toàn bộ kho báo cáo trong hệ thống; hiển thị tỷ lệ trùng lặp (%) và danh sách các câu trùng khớp chi tiết kèm nguồn đối chứng.
+   - Nhập điểm tiến độ trực tiếp và ghi chú nhận xét đánh giá sinh viên.
+6. **Xuất bảng điểm Excel**:
+   - Kết xuất danh sách sinh viên, đề tài và bảng tổng hợp điểm số ra file bảng tính Excel (`.xlsx`) chuẩn định dạng học vụ chỉ với 1 click.
+
+---
+
+### 4.3. Phân hệ Quản trị viên (Admin Portal)
+Quản trị viên quản lý toàn bộ hệ thống thông qua 4 phân khu nghiệp vụ:
+1. **Tổng quan đào tạo (Overview & Analytics)**:
+   - Thống kê chỉ số quy mô: Tổng người dùng, số lượng Giảng viên, số lượng Sinh viên, tổng số Đề tài tốt nghiệp.
+   - Biểu đồ thanh phân bố đề tài theo từng chuyên ngành đào tạo (Horizontal Bar Chart).
+   - Thống kê kết quả báo cáo: Tổng số bài nộp, Điểm trung bình toàn trường, Tỷ lệ đạt ($\ge 5.0$), Phân bố xếp loại (Xuất sắc, Giỏi, Khá, Trung bình, Không đạt).
+2. **Quản lý người dùng (Users Management)**:
+   - Danh sách tài khoản người dùng có phân trang và bộ lọc theo vai trò (Admin, Giảng viên, Sinh viên), tìm kiếm theo tên hoặc mã đăng nhập.
+   - Thêm mới tài khoản người dùng, phân quyền vai trò.
+   - Khóa hoặc Mở khóa tài khoản người dùng (`is_locked`).
+   - Đặt lại mật khẩu về mặc định (tự động băm chuẩn Argon2id an toàn).
+3. **Quản lý danh mục học vụ (Academic Management)**:
+   - Quản lý Học kỳ (Semesters): Thêm mới, kích hoạt học kỳ hiện tại, đóng học kỳ cũ.
+   - Quản lý Khoa (Faculties): Thêm mới, chỉnh sửa thông tin Khoa.
+   - Quản lý Bộ môn / Chuyên ngành (Departments / Majors): Phân loại theo Khoa.
+   - Quản lý Lớp học sinh hoạt (Classes): Gán theo Khoa và Chuyên ngành.
+4. **Cấu hình hệ thống (System Configuration)**:
+   - Cấu hình thời hạn mở đăng ký đề tài (Ngày bắt đầu - Ngày kết thúc).
+   - Cấu hình hạn chót nộp báo cáo các đợt/giai đoạn.
+   - Giới hạn số lượng sinh viên tối đa cho một đề tài.
+   - Bật / Tắt chế độ bảo trì toàn hệ thống (Maintenance Mode).
+
+---
+
+### 4.4. Ma trận Phân quyền Chức năng (RBAC Matrix)
+
+| Chức năng nghiệp vụ | Sinh viên | Giảng viên | Quản trị viên |
+|---|:---:|:---:|:---:|
+| Đăng nhập / Đổi mật khẩu / Google OAuth | ✅ | ✅ | ✅ |
+| Tra cứu danh mục đề tài mở | ✅ | ✅ | ✅ |
+| Đăng ký đề tài trực tuyến | ✅ | ❌ | ❌ |
+| Đề xuất ý tưởng đề tài mới | ✅ | ❌ | ❌ |
+| Nộp báo cáo tiến độ (PDF, Word, ODT) | ✅ | ❌ | ❌ |
+| Hỏi đáp quy định với Trợ lý AI (RAG) | ✅ | ✅ | ✅ |
+| Khởi tạo & Chỉnh sửa đề tài | ❌ | ✅ | ✅ |
+| Kiểm tra trùng lặp đề tài thời gian thực | ✅ (khi đề xuất) | ✅ (khi tạo) | ✅ |
+| Phê duyệt sinh viên đăng ký đề tài | ❌ | ✅ | ✅ |
+| Phê duyệt đề xuất đề tài của sinh viên | ❌ | ✅ | ✅ |
+| Xem văn bản bóc tách từ file báo cáo | ❌ | ✅ | ✅ |
+| Chạy quét đạo văn Turnitin báo cáo | ❌ | ✅ | ✅ |
+| Kích hoạt AI Tóm tắt đồ án 5 mục | ❌ | ✅ | ✅ |
+| Chấm điểm tiến độ & điểm hội đồng | ❌ | ✅ | ❌ |
+| Xuất danh sách & Bảng điểm ra Excel | ❌ | ✅ | ✅ |
+| Quản lý tài khoản & Khóa/Mở người dùng | ❌ | ❌ | ✅ |
+| Quản lý Khoa, Bộ môn, Lớp, Học kỳ | ❌ | ❌ | ✅ |
+| Cấu hình thời hạn & Chế độ bảo trì | ❌ | ❌ | ✅ |
+
+---
+
+## 🌐 5. Danh mục RESTful API Endpoints (Backend API)
+
+Toàn bộ các điểm cuối API được xây dựng trên FastAPI, tài liệu Swagger tương tác trực tiếp tại: `http://127.0.0.1:8000/docs`
+
+| Nhóm API Router | Phương thức | Đường dẫn Endpoint | Quyền hạn | Mô tả chức năng |
+|---|:---:|---|:---:|---|
+| **Xác thực (`auth`)** | `POST` | `/api/auth/login` | Mọi người | Đăng nhập tài khoản, kiểm tra brute-force lockout, trả về token phiên |
+| | `POST` | `/api/auth/google` | Mọi người | Đăng nhập một chạm liên kết tài khoản Google OAuth 2.0 |
+| | `POST` | `/api/auth/change-password` | Đã đăng nhập | Đổi mật khẩu tài khoản cá nhân |
+| **Người dùng (`users`)** | `GET` | `/api/users` | Admin, GV | Lấy danh sách người dùng, lọc theo vai trò và bộ môn |
+| | `POST` | `/api/users` | Admin | Khởi tạo tài khoản người dùng mới |
+| | `PUT` | `/api/users/{id}` | Admin | Cập nhật thông tin người dùng |
+| | `POST` | `/api/users/{id}/reset-password` | Admin | Đặt lại mật khẩu về mặc định (Argon2id) |
+| | `POST` | `/api/users/{id}/toggle-lock` | Admin | Khóa hoặc mở khóa tài khoản |
+| **Đề tài (`topics`)** | `GET` | `/api/topics` | Đã đăng nhập | Lấy danh sách đề tài (hỗ trợ lọc theo GV, SV, học kỳ, bộ môn) |
+| | `POST` | `/api/topics` | GV, Admin | Tạo đề tài mới (tự động vector hóa và lưu cache CSDL) |
+| | `PUT` | `/api/topics/{id}` | GV, Admin | Cập nhật thông tin đề tài |
+| | `DELETE`| `/api/topics/{id}` | GV, Admin | Xóa đề tài khỏi hệ thống |
+| | `POST` | `/api/topics/{id}/register` | Sinh viên | Gửi yêu cầu đăng ký đề tài (trạng thái chờ duyệt) |
+| | `POST` | `/api/topics/{id}/approve-registration` | GV, Admin | Duyệt sinh viên vào đề tài chính thức |
+| | `POST` | `/api/topics/{id}/reject-registration` | GV, Admin | Từ chối yêu cầu đăng ký của sinh viên |
+| | `POST` | `/api/topics/{id}/cancel-registration` | Sinh viên | Hủy yêu cầu đăng ký đề tài khi chưa duyệt |
+| | `POST` | `/api/topics/similarity-check` | Đã đăng nhập | Tính toán độ tương đồng Cosine giữa đề tài mới và các đề tài cũ |
+| **Đề xuất (`proposals`)**| `GET` | `/api/proposals` | Đã đăng nhập | Lấy danh sách đề xuất đề tài |
+| | `POST` | `/api/proposals` | Sinh viên | Sinh viên nộp đề xuất đề tài mới gửi Giảng viên |
+| | `POST` | `/api/proposals/{id}/review` | GV, Admin | Giảng viên phê duyệt hoặc từ chối đề xuất kèm phản hồi |
+| **Báo cáo (`reports`)** | `GET` | `/api/reports` | Đã đăng nhập | Lấy danh sách báo cáo tiến độ đã nộp |
+| | `POST` | `/api/topics/{id}/reports/upload` | Sinh viên | Upload báo cáo (Docx/PDF/ODT); phản hồi nộp thành công tức thì và tự động kích hoạt luồng AI tóm tắt ngầm |
+| | `GET` | `/api/reports/{id}/content` | GV, Admin | Lấy toàn bộ nội dung văn bản đã bóc tách từ tệp |
+| | `POST` | `/api/reports/{id}/ai-summary` | GV, Admin | Kích hoạt AI sinh tóm tắt 5 mục đồ án (Qwen 3.5 CUDA / TextRank) |
+| | `GET` | `/api/reports/statistics` | GV, Admin | Thống kê số lượng bài nộp, điểm trung bình và phân loại kết quả |
+| **Đạo văn (`turnitin`)** | `POST` | `/api/turnitin/scan` | GV, Admin | Chạy thuật toán quét trùng lặp đối chiếu chéo các báo cáo |
+| | `GET` | `/api/turnitin/reports/{id}` | GV, Admin | Xem chi tiết tỷ lệ % trùng lặp và các câu nghi vấn sao chép |
+| **Điểm số (`grades`)** | `GET` | `/api/grades` | GV, Admin | Lấy bảng điểm tiến độ và tổng kết theo học kỳ/đề tài |
+| | `POST` | `/api/grades` | Giảng viên | Nhập và cập nhật điểm số, nhận xét đánh giá sinh viên |
+| | `GET` | `/api/grades/export-excel` | GV, Admin | Xuất bảng điểm và danh sách đề tài ra tệp Excel `.xlsx` |
+| **Học vụ (`academic`)** | `GET/POST`| `/api/academic/semesters` | Admin | Quản lý danh mục học kỳ niên khóa |
+| | `GET/POST`| `/api/academic/faculties` | Admin | Quản lý danh mục Khoa |
+| | `GET/POST`| `/api/academic/departments`| Admin | Quản lý danh mục Bộ môn / Chuyên ngành |
+| | `GET/POST`| `/api/academic/classes` | Admin | Quản lý danh mục Lớp sinh hoạt |
+| **Cấu hình (`config`)** | `GET/PUT` | `/api/config` | Admin | Tra cứu và cập nhật hạn đăng ký, hạn nộp bài, chế độ bảo trì |
+| **Thông báo (`notif`)** | `GET/POST`| `/api/notifications` | Đã đăng nhập | Lấy danh sách thông báo và phát thông báo mới |
+
+---
+
+## 🧠 6. Toàn bộ Thuật toán Cốt lõi & Mô hình Toán học
+
+### 6.1. Thuật toán Tóm tắt Văn bản Trích xuất (TextRank Extractive Summarizer)
 
 Khi hệ thống ở chế độ ngoại tuyến (không có kết nối Ollama/LLM), dịch vụ `backend/services/ai_summary_service.py` kích hoạt thuật toán **TextRank** để tự động tóm tắt tài liệu báo cáo đồ án thành 5 nhóm nội dung chính:
 
@@ -87,7 +266,7 @@ Khi hệ thống ở chế độ ngoại tuyến (không có kết nối Ollama/
 
 ---
 
-### 3.2. Thuật toán Đo độ tương đồng đề tài (Cosine Vector Similarity)
+### 6.2. Thuật toán Đo độ tương đồng đề tài (Cosine Vector Similarity)
 
 Tính năng kiểm tra đề tài tương tự (`backend/services/topic_similarity_service.py`) hoạt động độc lập nhằm bảo đảm mỗi đề tài đăng ký có tính mới:
 
@@ -123,7 +302,7 @@ Tính năng kiểm tra đề tài tương tự (`backend/services/topic_similari
 
 ---
 
-### 3.3. Thuật toán Kiểm tra Trùng lặp Báo cáo (Turnitin Jaccard & Semantic Token Matching)
+### 6.3. Thuật toán Kiểm tra Trùng lặp Báo cáo (Turnitin Jaccard & Semantic Token Matching)
 
 Dịch vụ `backend/services/turnitin_service.py` phát hiện sao chép văn bản giữa các tài liệu sinh viên nộp:
 
@@ -146,7 +325,7 @@ Dịch vụ `backend/services/turnitin_service.py` phát hiện sao chép văn b
 
 ---
 
-### 3.4. Mô hình Hỏi đáp Tài liệu RAG (Retrieval-Augmented Generation)
+### 6.4. Mô hình Hỏi đáp Tài liệu RAG (Retrieval-Augmented Generation)
 
 Quy trình RAG (`backend/services/rag_service.py`) hỗ trợ sinh viên và giảng viên hỏi đáp ngữ cảnh trực tiếp trên tài liệu hướng dẫn và đề tài:
 
@@ -158,16 +337,16 @@ Quy trình RAG (`backend/services/rag_service.py`) hỗ trợ sinh viên và gi�
            │
            ▼
 [Sinh Vector Embedding] ──► [Lập chỉ mục HNSW trên Qdrant DB]
-                                      │
+                                       │
 [Câu hỏi của người dùng] ─────────────┤ (Truy vấn Top-K Cosine)
-                                      ▼
-                      [Ngữ cảnh phù hợp nhất (Context)]
-                                      │
-                                      ▼
-                        [Prompt Injection vào LLM]
-                                      │
-                                      ▼
-                       [Câu trả lời chính xác có dẫn chứng]
+                                       ▼
+                       [Ngữ cảnh phù hợp nhất (Context)]
+                                       │
+                                       ▼
+                         [Prompt Injection vào LLM]
+                                       │
+                                       ▼
+                        [Câu trả lời chính xác có dẫn chứng]
 ```
 
 1. **Phân mảnh đệ quy (Recursive Text Chunking)**: Văn bản dài được chia nhỏ theo ranh giới câu và đoạn văn (`chunk_size=500`, `chunk_overlap=50`) bảo toàn ngữ cảnh ngữ nghĩa.
@@ -176,7 +355,7 @@ Quy trình RAG (`backend/services/rag_service.py`) hỗ trợ sinh viên và gi�
 
 ---
 
-### 3.5. Thuật toán Mã hóa Bảo mật Mật khẩu Argon2id
+### 6.5. Thuật toán Mã hóa Bảo mật Mật khẩu Argon2id
 
 Hệ thống bảo vệ tài khoản người dùng bằng thuật toán băm mật khẩu **Argon2id** (`backend/security.py`):
 - **Cơ chế lai (Hybrid Algorithm)**: Kết hợp giữa Argon2d (chống tấn công GPU time-memory trade-off) và Argon2i (chống tấn công thấu kênh phụ side-channel).
@@ -186,7 +365,7 @@ Hệ thống bảo vệ tài khoản người dùng bằng thuật toán băm m�
 
 ---
 
-## 📂 4. Cấu trúc Thư mục Dự án
+## 📂 7. Cấu trúc Thư mục Dự án
 
 ```
 d:/nckh-2026/
@@ -196,10 +375,13 @@ d:/nckh-2026/
 ├── tttn_local.db                   # CSDL SQLite dự phòng ngoại tuyến (Zero-config)
 ├── migrate.py                      # Script Python tự động tạo database & nhập schema
 ├── migrate.bat                     # File 1-click kích hoạt migration CSDL trên Windows
+├── thuyet_minh_de_tai_nckh_2026.txt # Hồ sơ thuyết minh đề tài NCKH đầy đủ theo mẫu
 │
-├── start-all.bat                   # 1-click khởi chạy song song Backend & Frontend (Windows)
-├── start-backend.bat               # 1-click khởi chạy riêng Backend FastAPI (Windows)
-├── start-frontend.bat              # 1-click khởi chạy riêng Frontend Streamlit (Windows)
+├── start-all.bat                   # 1-click khởi chạy toàn bộ hệ thống (Ollama AI + Backend + Frontend)
+├── setup-ollama.bat                # 1-click tự động cài đặt Ollama qua winget & tải mô hình Qwen 3.5 9B
+├── start-ollama.bat                # 1-click khởi chạy riêng máy chủ Ollama AI Server (Port 11434)
+├── start-backend.bat               # 1-click khởi chạy riêng Backend FastAPI (Port 8000)
+├── start-frontend.bat              # 1-click khởi chạy riêng Frontend Streamlit (Port 8501)
 ├── start-all.sh                    # Script khởi chạy toàn bộ trên Linux / macOS
 ├── start-backend.sh                # Script khởi chạy Backend trên Linux / macOS
 ├── start-frontend.sh               # Script khởi chạy Frontend trên Linux / macOS
@@ -258,9 +440,9 @@ d:/nckh-2026/
 
 ---
 
-## ⚡ 5. Hướng dẫn Cài đặt & Chuẩn bị Môi trường
+## ⚡ 8. Hướng dẫn Cài đặt & Chuẩn bị Môi trường
 
-### 5.1. Yêu cầu hệ thống (Prerequisites)
+### 8.1. Yêu cầu hệ thống (Prerequisites)
 - **Hệ điều hành**: Windows 10/11, macOS hoặc Linux (Ubuntu 20.04+).
 - **Python**: Phiên bản từ **3.10 trở lên** (khuyến nghị Python 3.10, 3.11, 3.12 hoặc 3.14).
 - **Hệ quản trị CSDL** (chọn 1 trong 3):
@@ -271,7 +453,7 @@ d:/nckh-2026/
 
 ---
 
-### 5.2. Các bước cài đặt chi tiết
+### 8.2. Các bước cài đặt chi tiết
 
 #### Bước 1: Mở Terminal tại thư mục dự án và tạo môi trường ảo (Virtualenv)
 ```bash
@@ -327,15 +509,11 @@ GOOGLE_CLIENT_ID=762943846201-2d2ag34l0svm39fugij5e3bl2g979v31.apps.googleuserco
 ENABLE_CTU_EMAIL_DOMAIN_RESTRICTION=false
 
 # ----------------------------------------------------
-# MÔ HÌNH TRÍ TUỆ NHÂN TẠO (AI CONFIG)
+# MÔ HÌNH TRÍ TUỆ NHÂN TẠO (AI LOCAL CONFIG)
 # ----------------------------------------------------
-# Địa chỉ máy chủ Ollama chạy Qwen cục bộ
+# Địa chỉ máy chủ Ollama chạy duy nhất mô hình Qwen 3.5 9B cục bộ (GPU CUDA, 100% Local)
 OLLAMA_HOST=http://127.0.0.1:11434
 QWEN_MODEL_NAME=qwen3.5:9b
-
-# API Keys cho các phương án dự phòng đám mây (Cloud Fallbacks)
-GEMINI_API_KEY=
-OPENAI_API_KEY=
 
 # ----------------------------------------------------
 # CẤU HÌNH KIỂM TRA ĐỀ TÀI TƯƠNG TỰ (TOPIC SIMILARITY)
@@ -357,15 +535,19 @@ Trước khi chạy ứng dụng lần đầu tiên, hãy thực hiện migratio
 
 ---
 
-## 🚀 6. Cách Khởi Chạy Chương Trình
+## 🚀 9. Cách Khởi Chạy Chương Trình
 
 Hệ thống cung cấp hai phương thức khởi chạy: tự động bằng script hoặc thủ công bằng dòng lệnh.
 
 ### Cách 1: Khởi chạy Tự động bằng Script 1-Click (Khuyến nghị)
 
 #### Trên hệ điều hành Windows:
-- **Khởi chạy toàn bộ hệ thống (Cả Backend & Frontend)**:
-  Nhấp đúp chuột vào file [start-all.bat](file:///d:/nckh-2026/start-all.bat).
+- **Tự động cài đặt Ollama & tải mô hình Qwen 3.5 9B (chỉ cần chạy 1 lần)**:
+  Nhấp đúp chuột vào file [setup-ollama.bat](file:///d:/nckh-2026/setup-ollama.bat) (tự động cài đặt Ollama qua `winget` và tải mô hình `qwen3.5:9b`).
+- **Khởi chạy toàn bộ hệ thống (Ollama AI + Backend + Frontend)**:
+  Nhấp đúp chuột vào file [start-all.bat](file:///d:/nckh-2026/start-all.bat) (tự động phát hiện và khởi động ngầm Ollama Qwen 3.5 9B trên port 11434, Backend FastAPI trên port 8000 và Frontend Streamlit trên port 8501).
+- **Khởi chạy riêng Máy chủ AI Local (Ollama)**:
+  Nhấp đúp chuột vào file [start-ollama.bat](file:///d:/nckh-2026/start-ollama.bat).
 - **Khởi chạy riêng Backend (FastAPI)**:
   Nhấp đúp chuột vào file [start-backend.bat](file:///d:/nckh-2026/start-backend.bat).
 - **Khởi chạy riêng Frontend (Streamlit)**:
@@ -409,7 +591,7 @@ python -m streamlit run frontend/app.py --server.port 8501
 
 ---
 
-## 🔑 7. Danh sách Tài khoản Mẫu Thử nghiệm
+## 🔑 10. Danh sách Tài khoản Mẫu Thử nghiệm
 
 Tất cả các tài khoản demo dưới đây đều có mật khẩu mặc định là: **`123`**  
 *(Hệ thống đã tích hợp sẵn nút bấm **"Chọn nhanh tài khoản demo"** ngay tại màn hình đăng nhập).*
@@ -424,7 +606,7 @@ Tất cả các tài khoản demo dưới đây đều có mật khẩu mặc đ
 
 ---
 
-## 🧪 8. Hướng dẫn Chạy Kiểm thử Tự động (Unit Tests)
+## 🧪 11. Hướng dẫn Chạy Kiểm thử Tự động (Unit Tests)
 
 Dự án đi kèm bộ kiểm thử đơn vị tự động để kiểm tra tính đúng đắn của bộ bóc tách tài liệu, tóm tắt AI và tính toán tương đồng:
 
@@ -455,7 +637,8 @@ OK
 
 ---
 
-## 👥 Nhóm Tác giả & Nghiên cứu Khoa học
+## 👥 12. Nhóm Tác giả & Nghiên cứu Khoa học
 - **Đề tài**: Nghiên cứu và Xây dựng Hệ sinh thái Quản lý Đồ án Tốt nghiệp & Hỗ trợ Thẩm định Báo cáo Ứng dụng Trí tuệ Nhân tạo.
+- **Đơn vị thực hiện**: Khoa Công nghệ thông tin - Trường Đại học Kỹ thuật - Công nghệ Cần Thơ.
 - **Năm thực hiện**: 2026.
-- **Mã nguồn**: [GitHub Repository](https://github.com/ntsang-dev-enzo/nckh-2026)
+- **Mã nguồn dự án**: [GitHub Repository](https://github.com/ntsang-dev-enzo/nckh-2026)

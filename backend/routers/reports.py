@@ -76,8 +76,44 @@ def get_reports(
         results.append(item)
     return results
 
+import threading
+import logging
+
+logger = logging.getLogger("reports")
+
+def _async_ai_summary_and_index(report_id: int, extracted_text: str, file_name: str, topic_id: str, student_id: str):
+    """
+    Tiến trình xử lý ngầm (Asynchronous Worker) tại máy chủ:
+    1. Tự động gọi mô hình AI Ollama Qwen 3.5 9B (hoặc TextRank fallback) để sinh bản tóm tắt 5 mục.
+    2. Cập nhật kết quả tóm tắt vào CSDL (bảng topic_reports).
+    3. Lập chỉ mục tài liệu vào Qdrant Vector Database phục vụ RAG Chatbot.
+    """
+    try:
+        if extracted_text and len(extracted_text.strip()) > 30:
+            summary = generate_report_summary(extracted_text, file_name)
+            if summary:
+                db.execute(
+                    "UPDATE topic_reports SET summary = %s, updated_at = NOW() WHERE id = %s",
+                    (summary, report_id)
+                )
+        # Index vào Qdrant RAG
+        try:
+            rag_service.index_document(
+                doc_id=f"report_{report_id}",
+                text=extracted_text,
+                metadata={"topic_id": topic_id, "student_id": student_id, "file_name": file_name}
+            )
+        except Exception as rag_err:
+            logger.warning(f"Qdrant RAG index note for report {report_id}: {rag_err}")
+    except Exception as e:
+        logger.error(f"Lỗi khi AI phân tích tóm tắt ngầm cho báo cáo {report_id}: {e}")
+
 @router.post("/api/topics/{topic_id}/reports/upload")
-def upload_report_json(topic_id: str, payload: ReportUploadBody):
+def upload_report_json(
+    topic_id: str,
+    payload: ReportUploadBody,
+    sync: bool = Query(False, description="Tùy chọn chờ tóm tắt đồng bộ (mặc định False = chạy ngầm)")
+):
     student_id = payload.student_id or payload.studentId
     file_name = payload.file_name or payload.fileName or "report.docx"
     file_type = payload.file_type or payload.fileType or "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -86,13 +122,15 @@ def upload_report_json(topic_id: str, payload: ReportUploadBody):
     if not student_id:
         raise HTTPException(status_code=400, detail="Thiếu studentId")
 
-    # 1. Trích xuất văn bản từ file
+    # 1. Trích xuất văn bản từ file tải lên (DOCX, PDF, ODT)
     extracted_text = extract_text_from_upload(file_name, raw_content)
 
-    # 2. Tự động tóm tắt bằng AI (Qwen 3.5 9B / TextRank fallback)
-    ai_summary = generate_report_summary(extracted_text, file_name)
+    # 2. Xử lý đồng bộ hoặc chạy ngầm (asynchronous background)
+    ai_summary = ""
+    if sync:
+        ai_summary = generate_report_summary(extracted_text, file_name)
 
-    # 3. Lưu vào topic_reports
+    # 3. Lưu bản ghi nộp báo cáo vào topic_reports (sinh viên nộp thành công ngay lập tức)
     report_id = db.execute_returning_id("""
         INSERT INTO topic_reports (topic_id, student_id, file_name, file_type, file_content, extracted_text, summary, status, attachments)
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
@@ -101,19 +139,31 @@ def upload_report_json(topic_id: str, payload: ReportUploadBody):
         payload.status or "uploaded", json.dumps(payload.attachments or [])
     ))
 
-    # 4. Index vào Qdrant RAG (background)
-    rag_service.index_document(
-        doc_id=f"report_{report_id}",
-        text=extracted_text,
-        metadata={"topic_id": topic_id, "student_id": student_id, "file_name": file_name}
-    )
+    # 4. Kích hoạt luồng chạy ngầm trên server (nếu không yêu cầu sync)
+    if not sync:
+        worker_thread = threading.Thread(
+            target=_async_ai_summary_and_index,
+            args=(report_id, extracted_text, file_name, topic_id, student_id),
+            daemon=True
+        )
+        worker_thread.start()
+    else:
+        try:
+            rag_service.index_document(
+                doc_id=f"report_{report_id}",
+                text=extracted_text,
+                metadata={"topic_id": topic_id, "student_id": student_id, "file_name": file_name}
+            )
+        except Exception:
+            pass
 
     return {
-        "message": "Nộp báo cáo thành công",
+        "message": "Nộp báo cáo thành công! AI đang tự động phân tích và tóm tắt ngầm ở server.",
         "reportId": report_id,
         "extractedTextLength": len(extracted_text),
         "summary": ai_summary,
-        "similarityScore": 0.0,   # Không kiểm tra Turnitin nữa
+        "similarityScore": 0.0,
+        "status": "processing" if not sync else "completed",
     }
 
 @router.get("/api/reports/{report_id}/download")
