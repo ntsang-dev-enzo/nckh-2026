@@ -725,12 +725,236 @@ def apply_custom_styles():
         }
 
         /* -------------------------------------------------------------
-           16. DataFrames & Tables
+           17. Persistent Workspace Rail & Layout (Teacher & Student)
            ------------------------------------------------------------- */
-        div[data-testid="stDataFrame"] {
-            border: 1px solid #e2e8f0 !important;
-            border-radius: 10px !important;
-            overflow: hidden !important;
+        [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace)) {
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+
+        [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace)) [data-testid="stMainBlockContainer"] {
+            max-width: 1440px;
+            padding: 48px 32px 32px;
+        }
+
+        [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace)) [data-testid="stHeader"] {
+            height: 40px;
+            background: #f8fafc;
+        }
+
+        [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace)) [data-testid="stSidebar"] {
+            display: none !important;
+        }
+
+        [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace)) [data-testid="stSidebarCollapsedControl"] {
+            display: none !important;
+        }
+
+        :is(.st-key-teacher_workspace, .st-key-student_workspace) [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] :is(.st-key-teacher_sidebar, .st-key-student_sidebar)) {
+            align-items: flex-start;
+            flex-wrap: nowrap;
+            gap: 24px;
+        }
+
+        :is(.st-key-teacher_workspace, .st-key-student_workspace) [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] :is(.st-key-teacher_sidebar, .st-key-student_sidebar)) > [data-testid="stColumn"]:has(:is(.st-key-teacher_sidebar, .st-key-student_sidebar)) {
+            flex: 0 0 232px;
+            width: 232px;
+            min-width: 232px;
+            position: sticky;
+            top: 48px;
+        }
+
+        :is(.st-key-teacher_workspace, .st-key-student_workspace) [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] :is(.st-key-teacher_sidebar, .st-key-student_sidebar)) > [data-testid="stColumn"]:not(:has(:is(.st-key-teacher_sidebar, .st-key-student_sidebar))) {
+            flex: 1 1 0%;
+            min-width: 0;
+        }
+
+        :is(.st-key-teacher_sidebar, .st-key-student_sidebar) {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 24px 16px;
+        }
+
+        :is(.st-key-teacher_navigation, .st-key-student_navigation) {
+            padding: 16px 0 8px;
+        }
+
+        :is(.st-key-teacher_navigation, .st-key-student_navigation) [data-testid="stVerticalBlock"] {
+            gap: 8px;
+        }
+
+        :is(.st-key-teacher_navigation, .st-key-student_navigation) button {
+            width: 100%;
+            min-height: 46px;
+            justify-content: flex-start;
+            padding: 10px 12px;
+            border-radius: 6px;
+            box-shadow: none !important;
+            text-align: left;
+        }
+
+        :is(.st-key-teacher_navigation, .st-key-student_navigation) button p {
+            font-size: 13px !important;
+            line-height: 1.4 !important;
+            white-space: normal !important;
+        }
+
+        :is(.st-key-teacher_navigation, .st-key-student_navigation) button[kind="secondary"] {
+            border: 1px solid transparent !important;
+            background: transparent !important;
+            color: #475569 !important;
+        }
+
+        :is(.st-key-teacher_navigation, .st-key-student_navigation) button[kind="secondary"]:hover {
+            border-color: #e2e8f0 !important;
+            background: #f8fafc !important;
+            color: #1e3a8a !important;
+        }
+
+        :is(.st-key-teacher_navigation, .st-key-student_navigation) button[kind="primary"],
+        :is(.st-key-teacher_navigation, .st-key-student_navigation) button[kind="primary"]:hover {
+            border: 1px solid #dbeafe !important;
+            background: #eff6ff !important;
+            color: #1e3a8a !important;
+            box-shadow: inset 3px 0 #1e3a8a !important;
+        }
+
+        :is(.st-key-teacher_navigation, .st-key-student_navigation) button[kind="primary"] p {
+            font-weight: 600 !important;
+            color: #1e3a8a !important;
+        }
+
+        .admin-page-header {
+            padding: 24px;
+            margin-bottom: 12px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-left: 4px solid #1e3a8a;
+            border-radius: 8px;
+        }
+
+        .admin-page-header .admin-eyebrow {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.6px;
+            color: #1e3a8a;
+            margin: 0 0 6px 0;
+        }
+
+        .admin-heading-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+
+        .admin-heading-row h1 {
+            font-size: 27px;
+            line-height: 1.3;
+            font-weight: 700;
+            letter-spacing: -0.4px;
+            color: #0f172a !important;
+            margin: 4px 0 8px 0;
+            padding: 0;
+        }
+
+        .admin-header-label {
+            color: #64748b;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .admin-page-header p {
+            color: #64748b;
+            margin: 0;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .admin-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 0 0 16px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .admin-monogram {
+            display: grid;
+            place-items: center;
+            width: 40px;
+            height: 40px;
+            flex-shrink: 0;
+            border-radius: 8px;
+            background: #1e3a8a;
+            color: #ffffff;
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .admin-brand strong {
+            display: block;
+            font-size: 16px;
+            font-weight: 700;
+            color: #0f172a;
+            letter-spacing: -0.3px;
+        }
+
+        .admin-brand div span {
+            display: block;
+            color: #64748b;
+            font-size: 12px;
+        }
+
+        .admin-profile {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            padding-top: 8px;
+        }
+
+        .admin-avatar {
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+            width: 40px;
+            height: 40px;
+            background: #eff6ff;
+            color: #1e3a8a;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            border: 1px solid #e2e8f0;
+        }
+
+        .admin-profile strong {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            color: #0f172a;
+            overflow-wrap: anywhere;
+        }
+
+        .admin-profile div .admin-status {
+            display: inline-block;
+            margin-top: 4px;
+            padding: 2px 8px;
+            border-radius: 6px;
+            background: #eff6ff;
+            color: #1e3a8a;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        .admin-profile-meta {
+            display: grid;
+            gap: 4px;
+            margin: 8px 0;
+            color: #64748b;
+            font-size: 12px;
+            overflow-wrap: anywhere;
         }
         </style>
     """, unsafe_allow_html=True)

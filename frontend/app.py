@@ -28,7 +28,7 @@ if "role" not in st.session_state:
 # Attempt to restore existing session across page reloads (F5)
 try_restore_session()
 
-# Admin presentation is isolated; other roles retain the existing styles.
+# Route styles based on role to maintain CSS isolation
 if st.session_state.get("user") and st.session_state.get("role") == "admin":
     apply_admin_styles()
 else:
@@ -44,33 +44,6 @@ else:
 
     user = st.session_state.user
     role = st.session_state.role
-
-    # Render Sidebar with user profile & navigation
-    # Admin renders its persistent navigation/profile rail inside its workspace.
-    if role != "admin":
-        with st.sidebar:
-            st.markdown("""
-                <div class="portal-brand">
-                    <span class="brand-monogram">TT</span>
-                    <div>
-                        <div class="brand-title">TTTN Portal</div>
-                        <div class="brand-subtitle">Quản lý Luận văn & Đồ án</div>
-                    </div>
-                </div>
-            """, unsafe_allow_html=True)
-        
-            with st.container(border=True):
-                st.markdown(f"**{user.get('name')}**")
-                st.caption(f"Mã số: `{user.get('username')}`")
-                st.caption(f"Email: `{user.get('email')}`")
-            
-                role_text = "Quản trị viên" if role == "admin" else ("Giảng viên" if role == "teacher" else "Sinh viên")
-                badge_class = "badge-green" if role == "teacher" else "badge-blue"
-                st.markdown(f'<span class="{badge_class}">Vai trò: {role_text}</span>', unsafe_allow_html=True)
-            st.markdown("<br>", unsafe_allow_html=True)
-            if st.button("Đăng xuất", icon=":material/logout:", use_container_width=True, type="secondary"):
-                clear_login_session()
-                st.rerun()
 
     # Route based on active role
     if role == "student":

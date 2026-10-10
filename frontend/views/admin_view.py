@@ -4,7 +4,7 @@ from collections import Counter
 import streamlit as st
 from frontend import api_client
 from frontend.admin_components import (
-    ROLE_LABELS, apply_admin_section_visibility, data_table, empty_state, page_header, section_header,
+    ROLE_LABELS, SECTIONS, apply_admin_section_visibility, data_table, empty_state, page_header, section_header,
     render_admin_sidebar,
 )
 
