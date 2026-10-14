@@ -101,26 +101,27 @@ def _render_available_topics(student_id, current_registered_topic, student_reg_s
     if current_registered_topic:
         if student_reg_status == "pending":
             st.markdown("""
-                <div style="background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.5); border-radius: 10px; padding: 1.2rem; margin-bottom: 1.5rem;">
-                    <div style="display: flex; align-items: center; gap: 8px; font-weight: bold; font-size: 1.1rem; color: #b45309; margin-bottom: 0.4rem;">
-                        <span>⏳</span> ĐỒ ÁN ĐANG CHỜ GIẢNG VIÊN HƯỚNG DẪN DUYỆT
+                <div style="background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border: 1px solid #fde68a; border-radius: 14px; padding: 1.3rem 1.6rem; margin-bottom: 1.5rem; box-shadow: 0 4px 14px -2px rgba(217, 119, 6, 0.08);">
+                    <div style="display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: 1.05rem; color: #b45309; margin-bottom: 0.45rem;">
+                        <span style="display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fef3c7; border: 1px solid #fcd34d;">⏳</span>
+                        <span>ĐỒ ÁN ĐANG CHỜ GIẢNG VIÊN HƯỚNG DẪN DUYỆT</span>
                     </div>
-                    <div style="font-size: 0.95rem; color: #475569; line-height: 1.5;">
-                        Bạn đã đăng ký đồ án dưới đây và đang chờ Giảng viên phê duyệt. 
-                        Theo quy chế <b>mỗi sinh viên chỉ được chọn 1 đồ án</b>, hệ thống đã <b>tạm ẩn tất cả các đề tài khác</b>.<br>
-                        <i>Bạn có thể bấm hủy yêu cầu bên dưới để chọn đề tài khác trước khi Giảng viên duyệt.</i>
+                    <div style="font-size: 0.93rem; color: #475569; line-height: 1.6; padding-left: 38px;">
+                        Bạn đã gửi yêu cầu đăng ký đồ án dưới đây. Theo quy chế đào tạo, <b>mỗi sinh viên chỉ được chọn tối đa 1 đồ án</b> nên hệ thống đã tạm thời ẩn các đề tài khác.<br>
+                        <span style="color: #b45309; font-weight: 500;">💡 Bạn có thể bấm nút "Hủy yêu cầu" bên dưới để chọn đề tài khác trước khi Giảng viên duyệt.</span>
                     </div>
                 </div>
             """, unsafe_allow_html=True)
         else:
             st.markdown("""
-                <div style="background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.5); border-radius: 10px; padding: 1.2rem; margin-bottom: 1.5rem;">
-                    <div style="display: flex; align-items: center; gap: 8px; font-weight: bold; font-size: 1.1rem; color: #15803d; margin-bottom: 0.4rem;">
-                        <span>✅</span> ĐỒ ÁN ĐÃ ĐƯỢC GIẢNG VIÊN DUYỆT CHÍNH THỨC
+                <div style="background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); border: 1px solid #bbf7d0; border-radius: 14px; padding: 1.3rem 1.6rem; margin-bottom: 1.5rem; box-shadow: 0 4px 14px -2px rgba(22, 163, 74, 0.08);">
+                    <div style="display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: 1.05rem; color: #15803d; margin-bottom: 0.45rem;">
+                        <span style="display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #dcfce7; border: 1px solid #86efac;">✅</span>
+                        <span>ĐỒ ÁN ĐÃ ĐƯỢC GIẢNG VIÊN DUYỆT CHÍNH THỨC</span>
                     </div>
-                    <div style="font-size: 0.95rem; color: #475569; line-height: 1.5;">
-                        Bạn đã được Giảng viên hướng dẫn chính thức phê duyệt thực hiện đồ án dưới đây. Toàn bộ các đề tài khác đã được ẩn.<br>
-                        <b>Quy định đổi đề tài:</b> Vì đề tài đã được duyệt chính thức, bạn <b>không thể tự hủy</b>. Nếu muốn thay đổi đề tài, bạn phải liên hệ Giảng viên hướng dẫn để giảng viên xóa tên bạn khỏi danh sách thực hiện.
+                    <div style="font-size: 0.93rem; color: #475569; line-height: 1.6; padding-left: 38px;">
+                        Bạn đã được Giảng viên hướng dẫn phê duyệt chính thức thực hiện đề tài. Toàn bộ các đề tài khác trên hệ thống đã được ẩn.<br>
+                        <span style="color: #15803d; font-weight: 500;">📌 Lưu ý: Vì đề tài đã được duyệt, bạn không thể tự ý hủy. Nếu có nguyện vọng thay đổi đề tài, vui lòng liên hệ trực tiếp Giảng viên hướng dẫn.</span>
                     </div>
                 </div>
             """, unsafe_allow_html=True)
@@ -451,13 +452,69 @@ def _render_rag_assistant():
     if "chat_history" not in st.session_state:
         st.session_state.chat_history = []
 
+    # Handle pending query from suggestion chips
+    pending_query = st.session_state.pop("_rag_pending_query", None)
+
+    if not st.session_state.chat_history:
+        st.markdown("""
+            <div style="background: linear-gradient(135deg, #ffffff 0%, #f0f7ff 100%); border: 1px solid #bfdbfe; border-radius: 14px; padding: 1.5rem 1.7rem; margin-bottom: 1.4rem; box-shadow: 0 4px 16px -2px rgba(37, 99, 235, 0.08);">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.8rem; flex-wrap: wrap; gap: 8px;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span style="font-size: 1.6rem;">🤖</span>
+                        <div>
+                            <strong style="font-size: 1.12rem; color: #0f172a; letter-spacing: -0.02em;">Trợ lý AI Tra cứu Tài liệu Đồ án</strong>
+                            <div style="font-size: 0.82rem; color: #64748b;">Mô hình ngôn ngữ Qwen 3.5 9B & Cơ sở dữ liệu Vector Qdrant</div>
+                        </div>
+                    </div>
+                    <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 9999px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #059669; font-size: 0.76rem; font-weight: 700;">
+                        <span style="width: 7px; height: 7px; border-radius: 50%; background: #10b981; display: inline-block;"></span>
+                        SẴN SÀNG
+                    </span>
+                </div>
+                <p style="font-size: 0.92rem; color: #334155; margin: 0 0 1rem 0; line-height: 1.55;">
+                    Trợ lý AI được huấn luyện trên quy chế đào tạo, mẫu biểu đồ án và tài liệu hướng dẫn tốt nghiệp. Bạn có thể đặt câu hỏi hoặc bấm vào các chủ đề gợi ý bên dưới:
+                </p>
+            </div>
+        """, unsafe_allow_html=True)
+
+        st.caption("GỢI Ý CÂU HỎI THƯỜNG GẶP:")
+        q_cols = st.columns(3)
+        prompts = [
+            ("Quy định chọn đề tài", "Mỗi sinh viên được chọn tối đa bao nhiêu đề tài và quy định hủy đăng ký thế nào?"),
+            ("Thời hạn & Định dạng nộp", "Thời hạn nộp báo cáo đồ án tốt nghiệp và quy cách định dạng file ra sao?"),
+            ("Tiêu chí đánh giá", "Đồ án tốt nghiệp được giảng viên hướng dẫn và hội đồng chấm điểm theo tiêu chí nào?"),
+        ]
+        for col, (label, prompt_text) in zip(q_cols, prompts):
+            with col:
+                if st.button(f"💡 {label}", key=f"rag_suggest_{label}", use_container_width=True, type="secondary"):
+                    st.session_state["_rag_pending_query"] = prompt_text
+                    st.rerun()
+    else:
+        col_chat_title, col_chat_clear = st.columns([4, 1])
+        with col_chat_clear:
+            if st.button("Xóa hội thoại", icon=":material/delete_sweep:", key="clear_rag_history_btn", use_container_width=True, type="secondary"):
+                st.session_state.chat_history = []
+                st.rerun()
+
     for msg in st.session_state.chat_history:
         if msg["role"] == "user":
-            st.markdown(f"<div class='chat-user'><b>Bạn</b>: {msg['content']}</div>", unsafe_allow_html=True)
+            st.markdown(
+                f"<div class='chat-user'>"
+                f"<div style='display: flex; align-items: center; gap: 6px; margin-bottom: 5px; font-weight: 700; color: #1d4ed8; font-size: 0.85rem;'>"
+                f"<span>👤</span> <span>Bạn</span></div>"
+                f"<div>{msg['content']}</div></div>",
+                unsafe_allow_html=True
+            )
         else:
-            st.markdown(f"<div class='chat-ai'><b>Trợ lý AI</b>: {msg['content']}</div>", unsafe_allow_html=True)
+            st.markdown(
+                f"<div class='chat-ai'>"
+                f"<div style='display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-weight: 700; color: #047857; font-size: 0.85rem;'>"
+                f"<span>🤖</span> <span>Trợ lý AI (Qwen 3.5 & Qdrant)</span></div>"
+                f"<div>{msg['content']}</div></div>",
+                unsafe_allow_html=True
+            )
 
-    user_query = st.chat_input("Đặt câu hỏi về đề tài, tài liệu hoặc phương pháp nghiên cứu...")
+    user_query = pending_query or st.chat_input("Đặt câu hỏi về đề tài, tài liệu hoặc phương pháp nghiên cứu...")
     if user_query:
         st.session_state.chat_history.append({"role": "user", "content": user_query})
         with st.spinner("Trợ lý AI đang tra cứu trong Qdrant vector database..."):

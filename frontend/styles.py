@@ -3,7 +3,7 @@ import streamlit as st
 def apply_custom_styles():
     st.markdown("""
         <style>
-        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700;800&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap');
 
         /* -------------------------------------------------------------
            1. Global Reset & Modern Typography
@@ -11,23 +11,23 @@ def apply_custom_styles():
         html, body, [class*="css"], .stApp {
             font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
             color: #0f172a;
-            background-color: #f8fafc;
+            background: radial-gradient(circle at 15% 15%, #f1f5f9 0%, #f8fafc 45%, #f1f5f9 100%) fixed !important;
             -webkit-font-smoothing: antialiased;
             -moz-osx-font-smoothing: grayscale;
             text-rendering: optimizeLegibility;
         }
 
-        /* Subtle scrollbar */
+        /* Subtle modern scrollbar */
         ::-webkit-scrollbar {
-            width: 7px;
-            height: 7px;
+            width: 6px;
+            height: 6px;
         }
         ::-webkit-scrollbar-track {
             background: #f1f5f9;
         }
         ::-webkit-scrollbar-thumb {
             background: #cbd5e1;
-            border-radius: 4px;
+            border-radius: 9999px;
         }
         ::-webkit-scrollbar-thumb:hover {
             background: #94a3b8;
@@ -38,15 +38,15 @@ def apply_custom_styles():
            ------------------------------------------------------------- */
         .app-header {
             background: linear-gradient(135deg, #090d16 0%, #0f172a 35%, #1e3a8a 80%, #2563eb 100%);
-            padding: 1.75rem 2.25rem;
-            border-radius: 14px;
+            padding: 1.85rem 2.35rem;
+            border-radius: 16px;
             color: #ffffff;
-            margin-bottom: 1.75rem;
-            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.18), 0 8px 10px -6px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+            margin-bottom: 1.85rem;
+            box-shadow: 0 12px 30px -6px rgba(15, 23, 42, 0.2), 0 0 0 1px rgba(255, 255, 255, 0.12) inset;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.15);
             position: relative;
             overflow: hidden;
         }
@@ -134,33 +134,34 @@ def apply_custom_styles():
            ------------------------------------------------------------- */
         div[data-testid="stVerticalBlockBorderWrapper"] > div {
             background: #ffffff !important;
-            border: 1px solid #e2e8f0 !important;
-            border-radius: 12px !important;
-            padding: 1.35rem 1.6rem !important;
-            margin-bottom: 0.85rem;
-            box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.02);
-            transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+            border: 1px solid rgba(226, 232, 240, 0.85) !important;
+            border-radius: 14px !important;
+            padding: 1.4rem 1.65rem !important;
+            margin-bottom: 0.95rem;
+            box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.03), 0 4px 14px -3px rgba(15, 23, 42, 0.04);
+            transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
         }
 
         div[data-testid="stVerticalBlockBorderWrapper"] > div:hover {
-            border-color: #cbd5e1 !important;
-            box-shadow: 0 4px 14px -2px rgba(15, 23, 42, 0.07);
+            border-color: #93c5fd !important;
+            box-shadow: 0 10px 25px -4px rgba(15, 23, 42, 0.08), 0 0 0 1px rgba(59, 130, 246, 0.08);
+            transform: translateY(-2px);
         }
 
         .content-card {
             background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            padding: 1.4rem 1.6rem;
+            border: 1px solid rgba(226, 232, 240, 0.85);
+            border-radius: 14px;
+            padding: 1.45rem 1.65rem;
             margin-bottom: 1rem;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-            transition: all 0.2s ease;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03), 0 4px 14px -3px rgba(15, 23, 42, 0.04);
+            transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
         .content-card:hover {
-            border-color: #cbd5e1;
-            box-shadow: 0 6px 16px -2px rgba(15, 23, 42, 0.08);
-            transform: translateY(-1px);
+            border-color: #93c5fd;
+            box-shadow: 0 10px 25px -4px rgba(15, 23, 42, 0.08);
+            transform: translateY(-2px);
         }
 
         /* -------------------------------------------------------------
@@ -423,15 +424,16 @@ def apply_custom_styles():
         }
 
         /* -------------------------------------------------------------
-           8. Buttons & Interactive Controls
+           8. Buttons & Interactive Controls (Sleek SaaS Styling)
            ------------------------------------------------------------- */
         .stButton button, .stDownloadButton button {
             border-radius: 8px !important;
             font-weight: 600 !important;
             font-size: 0.88rem !important;
-            padding: 0.55rem 1.15rem !important;
-            transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1) !important;
+            padding: 0.58rem 1.25rem !important;
+            transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1) !important;
             border: 1px solid transparent;
+            letter-spacing: 0.01em;
         }
 
         /* Primary Button */
@@ -439,17 +441,18 @@ def apply_custom_styles():
             background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
             border-color: #1d4ed8 !important;
             color: #ffffff !important;
-            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25) !important;
+            box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28) !important;
         }
 
         button[kind="primary"]:hover, button[kind="primaryFormSubmit"]:hover {
             background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%) !important;
-            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35) !important;
+            box-shadow: 0 6px 18px rgba(37, 99, 235, 0.38) !important;
             transform: translateY(-1px);
         }
 
         button[kind="primary"]:active, button[kind="primaryFormSubmit"]:active {
             transform: translateY(0);
+            box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2) !important;
         }
 
         /* Secondary Button */
@@ -457,7 +460,7 @@ def apply_custom_styles():
             background: #ffffff !important;
             border-color: #cbd5e1 !important;
             color: #1e293b !important;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03) !important;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
         }
 
         button[kind="secondary"]:hover, button[kind="secondaryFormSubmit"]:hover, .stDownloadButton button:hover {
@@ -465,7 +468,7 @@ def apply_custom_styles():
             border-color: #94a3b8 !important;
             color: #0f172a !important;
             transform: translateY(-1px);
-            box-shadow: 0 3px 8px rgba(0, 0, 0, 0.06) !important;
+            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06) !important;
         }
 
         button:focus-visible {
@@ -477,10 +480,11 @@ def apply_custom_styles():
            9. Form Inputs, Selectboxes & Textareas
            ------------------------------------------------------------- */
         div[data-baseweb="input"], div[data-baseweb="textarea"], div[data-baseweb="select"] {
-            border-radius: 8px !important;
+            border-radius: 9px !important;
             border-color: #cbd5e1 !important;
             background: #ffffff !important;
-            transition: all 0.15s ease !important;
+            transition: all 0.16s ease !important;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02) !important;
         }
 
         input, textarea {
@@ -490,100 +494,102 @@ def apply_custom_styles():
 
         div[data-baseweb="input"]:focus-within, div[data-baseweb="textarea"]:focus-within {
             border-color: #2563eb !important;
-            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16) !important;
         }
 
         div[data-testid="stWidgetLabel"] p {
             font-size: 0.86rem !important;
-            font-weight: 600 !important;
+            font-weight: 650 !important;
             color: #334155 !important;
-            margin-bottom: 0.25rem !important;
+            margin-bottom: 0.3rem !important;
         }
 
         div[data-testid="stForm"] {
             background: #ffffff !important;
-            border: 1px solid #e2e8f0 !important;
-            border-radius: 12px !important;
-            padding: 1.5rem !important;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03) !important;
+            border: 1px solid rgba(226, 232, 240, 0.9) !important;
+            border-radius: 14px !important;
+            padding: 1.65rem !important;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03), 0 4px 14px -3px rgba(15, 23, 42, 0.03) !important;
         }
 
         /* -------------------------------------------------------------
-           10. KPI Metric Tiles
+           10. KPI Metric Tiles (Modern Typography & Elevation)
            ------------------------------------------------------------- */
         div[data-testid="stMetric"] {
             background: #ffffff !important;
-            border: 1px solid #e2e8f0 !important;
-            border-radius: 10px !important;
-            padding: 1.1rem 1.3rem !important;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03) !important;
-            transition: all 0.2s ease !important;
+            border: 1px solid rgba(226, 232, 240, 0.85) !important;
+            border-radius: 14px !important;
+            padding: 1.15rem 1.4rem !important;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03), 0 4px 12px -3px rgba(15, 23, 42, 0.03) !important;
+            transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
         }
 
         div[data-testid="stMetric"]:hover {
-            border-color: #cbd5e1 !important;
-            box-shadow: 0 4px 10px rgba(15, 23, 42, 0.05) !important;
-            transform: translateY(-1px);
+            border-color: #93c5fd !important;
+            box-shadow: 0 10px 24px -4px rgba(15, 23, 42, 0.08) !important;
+            transform: translateY(-2px);
         }
 
         div[data-testid="stMetricLabel"] p {
-            font-size: 0.78rem !important;
-            font-weight: 650 !important;
+            font-size: 0.76rem !important;
+            font-weight: 700 !important;
             color: #64748b !important;
             text-transform: uppercase !important;
-            letter-spacing: 0.04em !important;
+            letter-spacing: 0.06em !important;
         }
 
         div[data-testid="stMetricValue"] div {
-            font-size: 1.85rem !important;
+            font-size: 2.1rem !important;
             font-weight: 800 !important;
+            font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif !important;
             color: #0f172a !important;
-            letter-spacing: -0.03em !important;
+            letter-spacing: -0.04em !important;
         }
 
         .stat-card {
             background: #ffffff;
-            border-radius: 10px;
-            padding: 1.25rem 1rem;
-            border: 1px solid #e2e8f0;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+            border-radius: 12px;
+            padding: 1.35rem 1.1rem;
+            border: 1px solid rgba(226, 232, 240, 0.85);
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
             text-align: center;
-            transition: all 0.2s ease;
+            transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
         .stat-card:hover {
             transform: translateY(-2px);
-            box-shadow: 0 6px 14px -2px rgba(0,0,0,0.08);
-            border-color: #cbd5e1;
+            box-shadow: 0 10px 24px -4px rgba(15, 23, 42, 0.08);
+            border-color: #93c5fd;
         }
 
         .stat-val {
-            font-size: 2rem;
+            font-size: 2.1rem;
             font-weight: 800;
+            font-family: 'Outfit', 'Plus Jakarta Sans', sans-serif;
             color: #1e3a8a;
             margin: 0.2rem 0;
             line-height: 1.2;
-            letter-spacing: -0.02em;
+            letter-spacing: -0.03em;
         }
 
         .stat-lbl {
-            font-size: 0.78rem;
+            font-size: 0.76rem;
             color: #64748b;
             text-transform: uppercase;
-            letter-spacing: 0.05em;
-            font-weight: 650;
+            letter-spacing: 0.06em;
+            font-weight: 700;
         }
 
         /* -------------------------------------------------------------
-           11. Status Badges & Pills
+           11. Status Badges & Pills (Modern Rounded Aesthetics)
            ------------------------------------------------------------- */
         .badge-green {
             background-color: #dcfce7;
             color: #15803d;
-            padding: 0.28rem 0.7rem;
-            border-radius: 6px;
+            padding: 0.32rem 0.85rem;
+            border-radius: 9999px;
             font-size: 0.76rem;
-            font-weight: 650;
+            font-weight: 700;
             display: inline-block;
             border: 1px solid #bbf7d0;
             letter-spacing: 0.02em;
@@ -592,10 +598,10 @@ def apply_custom_styles():
         .badge-amber {
             background-color: #fef3c7;
             color: #b45309;
-            padding: 0.28rem 0.7rem;
-            border-radius: 6px;
+            padding: 0.32rem 0.85rem;
+            border-radius: 9999px;
             font-size: 0.76rem;
-            font-weight: 650;
+            font-weight: 700;
             display: inline-block;
             border: 1px solid #fde68a;
             letter-spacing: 0.02em;
@@ -604,10 +610,10 @@ def apply_custom_styles():
         .badge-red {
             background-color: #fee2e2;
             color: #b91c1c;
-            padding: 0.28rem 0.7rem;
-            border-radius: 6px;
+            padding: 0.32rem 0.85rem;
+            border-radius: 9999px;
             font-size: 0.76rem;
-            font-weight: 650;
+            font-weight: 700;
             display: inline-block;
             border: 1px solid #fecaca;
             letter-spacing: 0.02em;
@@ -616,10 +622,10 @@ def apply_custom_styles():
         .badge-blue {
             background-color: #eff6ff;
             color: #1d4ed8;
-            padding: 0.28rem 0.7rem;
-            border-radius: 6px;
+            padding: 0.32rem 0.85rem;
+            border-radius: 9999px;
             font-size: 0.76rem;
-            font-weight: 650;
+            font-weight: 700;
             display: inline-block;
             border: 1px solid #bfdbfe;
             letter-spacing: 0.02em;
@@ -628,10 +634,10 @@ def apply_custom_styles():
         .badge-slate {
             background-color: #f1f5f9;
             color: #475569;
-            padding: 0.28rem 0.7rem;
-            border-radius: 6px;
+            padding: 0.32rem 0.85rem;
+            border-radius: 9999px;
             font-size: 0.76rem;
-            font-weight: 650;
+            font-weight: 700;
             display: inline-block;
             border: 1px solid #e2e8f0;
             letter-spacing: 0.02em;
@@ -641,19 +647,19 @@ def apply_custom_styles():
            12. Expanders
            ------------------------------------------------------------- */
         div[data-testid="stExpander"] {
-            border: 1px solid #e2e8f0 !important;
-            border-radius: 10px !important;
+            border: 1px solid rgba(226, 232, 240, 0.85) !important;
+            border-radius: 12px !important;
             background: #ffffff !important;
-            margin-bottom: 0.6rem !important;
+            margin-bottom: 0.7rem !important;
             overflow: hidden;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02) !important;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.02) !important;
         }
 
         div[data-testid="stExpander"] summary {
             font-weight: 650 !important;
             font-size: 0.91rem !important;
             color: #1e293b !important;
-            padding: 0.75rem 1rem !important;
+            padding: 0.85rem 1.15rem !important;
             transition: background 0.15s ease !important;
         }
 
@@ -667,16 +673,16 @@ def apply_custom_styles():
            ------------------------------------------------------------- */
         div[data-testid="stFileUploader"] {
             background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 10px;
-            padding: 1rem;
+            border: 1px solid rgba(226, 232, 240, 0.85);
+            border-radius: 12px;
+            padding: 1.15rem;
         }
 
         div[data-testid="stFileUploader"] section {
             background: #f8fafc !important;
             border: 1.5px dashed #cbd5e1 !important;
-            border-radius: 8px !important;
-            padding: 1.5rem !important;
+            border-radius: 10px !important;
+            padding: 1.6rem !important;
             transition: all 0.2s ease !important;
         }
 
@@ -689,57 +695,58 @@ def apply_custom_styles():
            14. Alerts & Notifications
            ------------------------------------------------------------- */
         div[data-testid="stAlert"] {
-            border-radius: 8px !important;
-            font-size: 0.91rem !important;
-            padding: 0.9rem 1.1rem !important;
+            border-radius: 10px !important;
+            font-size: 0.92rem !important;
+            padding: 0.95rem 1.2rem !important;
             border: 1px solid rgba(0, 0, 0, 0.05) !important;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02) !important;
         }
 
         /* -------------------------------------------------------------
            15. Clean Chat Bubbles (Academic Style)
            ------------------------------------------------------------- */
         .chat-ai {
-            background-color: #f8fafc;
+            background: #ffffff;
             border: 1px solid #e2e8f0;
-            border-left: 4px solid #059669;
-            padding: 1.1rem 1.35rem;
-            border-radius: 10px;
-            margin-bottom: 1.1rem;
-            font-size: 0.92rem;
-            line-height: 1.68;
+            border-left: 4px solid #10b981;
+            padding: 1.2rem 1.45rem;
+            border-radius: 12px;
+            margin-bottom: 1.15rem;
+            font-size: 0.93rem;
+            line-height: 1.7;
             color: #1e293b;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+            box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.04);
         }
 
         .chat-user {
-            background-color: #eff6ff;
-            border: 1px solid #dbeafe;
+            background: #f0f7ff;
+            border: 1px solid #bfdbfe;
             border-left: 4px solid #2563eb;
-            padding: 1.1rem 1.35rem;
-            border-radius: 10px;
-            margin-bottom: 1.1rem;
-            font-size: 0.92rem;
-            line-height: 1.68;
-            color: #1e293b;
-            box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+            padding: 1.2rem 1.45rem;
+            border-radius: 12px;
+            margin-bottom: 1.15rem;
+            font-size: 0.93rem;
+            line-height: 1.7;
+            color: #0f172a;
+            box-shadow: 0 2px 8px -2px rgba(37, 99, 235, 0.05);
         }
 
         /* -------------------------------------------------------------
            17. Persistent Workspace Rail & Layout (Teacher & Student)
            ------------------------------------------------------------- */
         [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace)) {
-            background-color: #f8fafc;
+            background: radial-gradient(circle at 15% 15%, #f1f5f9 0%, #f8fafc 45%, #f1f5f9 100%) fixed !important;
             color: #0f172a;
         }
 
         [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace)) [data-testid="stMainBlockContainer"] {
             max-width: 1440px;
-            padding: 48px 32px 32px;
+            padding: 40px 32px 32px;
         }
 
         [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace)) [data-testid="stHeader"] {
             height: 40px;
-            background: #f8fafc;
+            background: transparent;
         }
 
         [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace)) [data-testid="stSidebar"] {
@@ -761,7 +768,7 @@ def apply_custom_styles():
             width: 232px;
             min-width: 232px;
             position: sticky;
-            top: 48px;
+            top: 40px;
         }
 
         :is(.st-key-teacher_workspace, .st-key-student_workspace) [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] :is(.st-key-teacher_sidebar, .st-key-student_sidebar)) > [data-testid="stColumn"]:not(:has(:is(.st-key-teacher_sidebar, .st-key-student_sidebar))) {
@@ -771,9 +778,10 @@ def apply_custom_styles():
 
         :is(.st-key-teacher_sidebar, .st-key-student_sidebar) {
             background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
+            border: 1px solid rgba(226, 232, 240, 0.9);
+            border-radius: 16px;
             padding: 24px 16px;
+            box-shadow: 0 4px 24px -4px rgba(15, 23, 42, 0.06);
         }
 
         :is(.st-key-teacher_navigation, .st-key-student_navigation) {
@@ -786,12 +794,13 @@ def apply_custom_styles():
 
         :is(.st-key-teacher_navigation, .st-key-student_navigation) button {
             width: 100%;
-            min-height: 46px;
+            min-height: 44px;
             justify-content: flex-start;
-            padding: 10px 12px;
-            border-radius: 6px;
+            padding: 9px 12px;
+            border-radius: 8px;
             box-shadow: none !important;
             text-align: left;
+            transition: all 0.16s ease !important;
         }
 
         :is(.st-key-teacher_navigation, .st-key-student_navigation) button p {
@@ -810,36 +819,46 @@ def apply_custom_styles():
             border-color: #e2e8f0 !important;
             background: #f8fafc !important;
             color: #1e3a8a !important;
+            transform: translateX(2px);
         }
 
         :is(.st-key-teacher_navigation, .st-key-student_navigation) button[kind="primary"],
         :is(.st-key-teacher_navigation, .st-key-student_navigation) button[kind="primary"]:hover {
-            border: 1px solid #dbeafe !important;
+            border: 1px solid #bfdbfe !important;
             background: #eff6ff !important;
-            color: #1e3a8a !important;
-            box-shadow: inset 3px 0 #1e3a8a !important;
+            color: #1d4ed8 !important;
+            box-shadow: inset 3.5px 0 0 #2563eb !important;
         }
 
         :is(.st-key-teacher_navigation, .st-key-student_navigation) button[kind="primary"] p {
-            font-weight: 600 !important;
-            color: #1e3a8a !important;
+            font-weight: 650 !important;
+            color: #1d4ed8 !important;
         }
 
         .admin-page-header {
-            padding: 24px;
-            margin-bottom: 12px;
-            background: #ffffff;
+            padding: 24px 28px;
+            margin-bottom: 16px;
+            background: linear-gradient(180deg, #ffffff 0%, #fafbfc 100%);
             border: 1px solid #e2e8f0;
-            border-left: 4px solid #1e3a8a;
-            border-radius: 8px;
+            border-left: 4px solid #2563eb;
+            border-radius: 14px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03), 0 4px 12px -2px rgba(15, 23, 42, 0.03);
+            position: relative;
         }
 
         .admin-page-header .admin-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 10px;
+            border-radius: 9999px;
+            background: #eff6ff;
+            border: 1px solid #dbeafe;
             font-size: 11px;
-            font-weight: 600;
-            letter-spacing: 0.6px;
-            color: #1e3a8a;
-            margin: 0 0 6px 0;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            color: #1d4ed8;
+            margin: 0 0 8px 0;
+            text-transform: uppercase;
         }
 
         .admin-heading-row {
@@ -852,8 +871,8 @@ def apply_custom_styles():
         .admin-heading-row h1 {
             font-size: 27px;
             line-height: 1.3;
-            font-weight: 700;
-            letter-spacing: -0.4px;
+            font-weight: 800;
+            letter-spacing: -0.03em;
             color: #0f172a !important;
             margin: 4px 0 8px 0;
             padding: 0;
@@ -862,6 +881,7 @@ def apply_custom_styles():
         .admin-header-label {
             color: #64748b;
             font-size: 12px;
+            font-weight: 500;
             white-space: nowrap;
         }
 
@@ -869,7 +889,7 @@ def apply_custom_styles():
             color: #64748b;
             margin: 0;
             font-size: 14px;
-            line-height: 1.5;
+            line-height: 1.55;
         }
 
         .admin-brand {
@@ -883,21 +903,22 @@ def apply_custom_styles():
         .admin-monogram {
             display: grid;
             place-items: center;
-            width: 40px;
-            height: 40px;
+            width: 42px;
+            height: 42px;
             flex-shrink: 0;
-            border-radius: 8px;
-            background: #1e3a8a;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
             color: #ffffff;
             font-size: 17px;
-            font-weight: 700;
+            font-weight: 800;
             letter-spacing: -0.5px;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
         }
 
         .admin-brand strong {
             display: block;
             font-size: 16px;
-            font-weight: 700;
+            font-weight: 750;
             color: #0f172a;
             letter-spacing: -0.3px;
         }
@@ -922,17 +943,17 @@ def apply_custom_styles():
             width: 40px;
             height: 40px;
             background: #eff6ff;
-            color: #1e3a8a;
-            border-radius: 8px;
+            color: #1d4ed8;
+            border-radius: 10px;
             font-size: 13px;
-            font-weight: 700;
-            border: 1px solid #e2e8f0;
+            font-weight: 800;
+            border: 1px solid #bfdbfe;
         }
 
         .admin-profile strong {
             display: block;
             font-size: 14px;
-            font-weight: 600;
+            font-weight: 650;
             color: #0f172a;
             overflow-wrap: anywhere;
         }
@@ -941,11 +962,12 @@ def apply_custom_styles():
             display: inline-block;
             margin-top: 4px;
             padding: 2px 8px;
-            border-radius: 6px;
+            border-radius: 9999px;
             background: #eff6ff;
-            color: #1e3a8a;
+            color: #1d4ed8;
             font-size: 11px;
-            font-weight: 500;
+            font-weight: 650;
+            border: 1px solid #dbeafe;
         }
 
         .admin-profile-meta {
