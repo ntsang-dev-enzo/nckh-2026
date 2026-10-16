@@ -35,7 +35,7 @@ def get_reports(
     teacherId: Optional[str] = None
 ):
     query = """
-        SELECT r.*, t.title AS topic_title, t.semester, u.name AS student_name, u.email AS student_email,
+        SELECT r.*, t.title AS topic_title, t.semester, t.type AS topic_type, u.name AS student_name, u.email AS student_email,
                tu.name AS teacher_name, tu.id AS teacher_id
         FROM topic_reports r
         LEFT JOIN topics t ON r.topic_id = t.id
@@ -67,6 +67,8 @@ def get_reports(
         item["topicTitle"] = item.get("topic_title")
         item["studentName"] = item.get("student_name")
         item["teacherName"] = item.get("teacher_name")
+        item["semester"] = item.get("semester") or "Chưa phân kỳ"
+        item["topicType"] = item.get("topic_type") or "Khóa luận tốt nghiệp"
         # Security: AI summary is strictly confidential to the supervisor/teacher
         if studentId and not teacherId:
             item["summary"] = ""
@@ -266,7 +268,7 @@ def get_report_statistics():
 def export_reports_excel(teacherId: Optional[str] = None, semester: Optional[str] = None):
     query = """
         SELECT r.id, r.grade, r.comments, r.created_at,
-               t.id AS topic_id, t.title AS topic_title, t.semester,
+               t.id AS topic_id, t.title AS topic_title, t.semester, t.type AS topic_type,
                u.name AS student_name, tu.name AS teacher_name
         FROM topic_reports r
         JOIN topics t ON r.topic_id = t.id

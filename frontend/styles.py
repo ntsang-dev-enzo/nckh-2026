@@ -703,12 +703,81 @@ def apply_custom_styles():
         }
 
         /* -------------------------------------------------------------
-           15. Clean Chat Bubbles (Academic Style)
+           15. Modern Academic SaaS Chat (Assistant & User)
            ------------------------------------------------------------- */
+        div[data-testid="stChatMessage"] {
+            border-radius: 12px !important;
+            padding: 1.15rem 1.45rem !important;
+            margin-bottom: 0.95rem !important;
+            font-size: 0.935rem !important;
+            line-height: 1.72 !important;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.02), 0 3px 10px -2px rgba(15, 23, 42, 0.03) !important;
+            transition: all 0.2s ease !important;
+            border: 1px solid #e2e8f0 !important;
+            background: #ffffff !important;
+        }
+
+        /* User Message */
+        div[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]),
+        div[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatar"] [aria-label*="user"]),
+        div[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatar"] [aria-label*="person"]) {
+            background: #f8fafc !important;
+            border: 1px solid #e2e8f0 !important;
+            border-left: 3.5px solid #2563eb !important;
+            color: #0f172a !important;
+        }
+
+        /* Assistant Message */
+        div[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-assistant"]),
+        div[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatar"] [aria-label*="assistant"]),
+        div[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatar"] [aria-label*="school"]) {
+            background: #ffffff !important;
+            border: 1px solid #e2e8f0 !important;
+            border-left: 3.5px solid #1e3a8a !important;
+            color: #1e293b !important;
+        }
+
+        div[data-testid="stChatMessage"] [data-testid="stChatMessageAvatar"] {
+            background: #f1f5f9 !important;
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 8px !important;
+            color: #1e3a8a !important;
+        }
+
+        /* Pinned Chat Input styling */
+        div[data-testid="stChatInput"] {
+            border-radius: 12px !important;
+            background: #ffffff !important;
+            border: 1px solid #cbd5e1 !important;
+            box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.06) !important;
+            transition: all 0.2s ease !important;
+        }
+
+        div[data-testid="stChatInput"]:focus-within {
+            border-color: #2563eb !important;
+            box-shadow: 0 4px 20px -2px rgba(37, 99, 235, 0.15), 0 0 0 1px #2563eb !important;
+        }
+
+        div[data-testid="stChatInput"] textarea {
+            font-size: 0.93rem !important;
+            color: #0f172a !important;
+        }
+
+        div[data-testid="stChatInput"] button {
+            color: #2563eb !important;
+            transition: all 0.15s ease !important;
+        }
+
+        div[data-testid="stChatInput"] button:hover {
+            color: #1d4ed8 !important;
+            background: #eff6ff !important;
+            border-radius: 6px !important;
+        }
+
         .chat-ai {
             background: #ffffff;
             border: 1px solid #e2e8f0;
-            border-left: 4px solid #10b981;
+            border-left: 4px solid #1e3a8a;
             padding: 1.2rem 1.45rem;
             border-radius: 12px;
             margin-bottom: 1.15rem;
@@ -719,7 +788,7 @@ def apply_custom_styles():
         }
 
         .chat-user {
-            background: #f0f7ff;
+            background: #f8fafc;
             border: 1px solid #bfdbfe;
             border-left: 4px solid #2563eb;
             padding: 1.2rem 1.45rem;
@@ -977,6 +1046,306 @@ def apply_custom_styles():
             color: #64748b;
             font-size: 12px;
             overflow-wrap: anywhere;
+        }
+        </style>
+    """, unsafe_allow_html=True)
+
+
+def apply_report_review_styles():
+    """
+    Scoped CSS for the Lecturer Report Review & AI Summary page.
+    Every selector is prefixed with .st-key-teacher_page_reports so nothing
+    bleeds into other sections or the admin workspace.
+
+    Key design decisions
+    ────────────────────
+    • st.container(key="rep_kpi_row")         → .st-key-rep_kpi_row
+    • st.container(key="rep_selector_panel")  → .st-key-rep_selector_panel
+    • st.container(key="rep_filter_row")      → .st-key-rep_filter_row
+    • st.container(key="rep_nav_row")         → .st-key-rep_nav_row
+    • st.container(key="rep_detail_card")     → .st-key-rep_detail_card
+    These are real DOM nodes Streamlit emits, so CSS actually lands on the
+    right elements.  No st.markdown("<div>") wrapper tricks.
+    """
+    st.markdown("""
+        <style>
+        /* ================================================================== */
+        /*  0. Shared tokens (scoped to this page section)                    */
+        /* ================================================================== */
+        .st-key-teacher_page_reports {
+            --rp-blue:    #2563eb;
+            --rp-blue-bg: #eff6ff;
+            --rp-border:  #e2e8f0;
+            --rp-surface: #ffffff;
+            --rp-bg:      #f8fafc;
+            --rp-text:    #0f172a;
+            --rp-muted:   #64748b;
+            --rp-radius:  8px;
+        }
+
+        /* ================================================================== */
+        /*  1. KPI row — metrics side by side, no outer card                  */
+        /* ================================================================== */
+        /* Strip the border-wrapper Streamlit adds around the container */
+        .st-key-rep_kpi_row > [data-testid="stVerticalBlockBorderWrapper"] > div {
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+            margin-bottom: 0 !important;
+            background: transparent !important;
+        }
+
+        .st-key-rep_kpi_row [data-testid="stMetric"] {
+            background: var(--rp-surface) !important;
+            border: 1px solid var(--rp-border) !important;
+            border-radius: var(--rp-radius) !important;
+            padding: 0.85rem 1.05rem !important;
+            box-shadow: none !important;
+            transition: border-color 0.15s ease !important;
+        }
+        .st-key-rep_kpi_row [data-testid="stMetric"]:hover {
+            border-color: #93c5fd !important;
+        }
+        .st-key-rep_kpi_row [data-testid="stMetricLabel"] p {
+            font-size: 0.73rem !important;
+            font-weight: 600 !important;
+            color: var(--rp-muted) !important;
+            text-transform: uppercase !important;
+            letter-spacing: 0.05em !important;
+        }
+        .st-key-rep_kpi_row [data-testid="stMetricValue"] div {
+            font-size: 1.7rem !important;
+            font-weight: 800 !important;
+            color: var(--rp-text) !important;
+            letter-spacing: -0.03em !important;
+        }
+
+        /* ================================================================== */
+        /*  2. Selector panel — one unified white surface                     */
+        /* ================================================================== */
+        .st-key-rep_selector_panel > [data-testid="stVerticalBlockBorderWrapper"] > div {
+            background: var(--rp-surface) !important;
+            border: 1px solid var(--rp-border) !important;
+            border-radius: 10px !important;
+            padding: 1rem 1.25rem 0.85rem !important;
+            box-shadow: none !important;
+            margin-bottom: 0 !important;
+        }
+
+        /* ── Filter sub-row: strip its own inner border ── */
+        .st-key-rep_filter_row > [data-testid="stVerticalBlockBorderWrapper"] > div {
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+            background: transparent !important;
+        }
+
+        /* Filter section label */
+        .st-key-rep_filter_row .rsp-label {
+            font-size: 0.70rem;
+            font-weight: 700;
+            color: var(--rp-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.07em;
+            margin: 0 0 0.4rem;
+        }
+
+        /* Widget labels inside filter row */
+        .st-key-rep_filter_row [data-testid="stWidgetLabel"] p {
+            font-size: 0.79rem !important;
+            font-weight: 600 !important;
+            color: #475569 !important;
+            margin-bottom: 0.15rem !important;
+        }
+
+        /* White selectboxes — no grey wash */
+        .st-key-rep_filter_row [data-baseweb="select"] > div {
+            background: var(--rp-surface) !important;
+            border-color: #d1d5db !important;
+            border-radius: 7px !important;
+        }
+        .st-key-rep_filter_row [data-baseweb="select"]:focus-within > div {
+            border-color: var(--rp-blue) !important;
+            box-shadow: 0 0 0 3px rgba(37,99,235,0.11) !important;
+        }
+
+        /* Reset button: align to dropdown bottom */
+        .st-key-rep_filter_row .rsp-btn-push {
+            height: 1.55rem;   /* matches label + gap above selectbox */
+        }
+        .st-key-rep_filter_row button[kind="secondary"] {
+            border: 1px solid var(--rp-border) !important;
+            background: transparent !important;
+            color: var(--rp-muted) !important;
+            font-size: 0.81rem !important;
+            padding: 0.4rem 0.55rem !important;
+            box-shadow: none !important;
+        }
+        .st-key-rep_filter_row button[kind="secondary"]:hover {
+            border-color: #94a3b8 !important;
+            background: var(--rp-bg) !important;
+            color: var(--rp-text) !important;
+        }
+
+        /* ── Divider between filter and nav ── */
+        .st-key-rep_selector_panel .rsp-divider {
+            height: 1px;
+            background: var(--rp-border);
+            margin: 0.75rem 0 0.65rem;
+        }
+
+        /* ── Nav header row (pure HTML): label + count ── */
+        .st-key-rep_selector_panel .rsp-nav-header {
+            display: flex;
+            align-items: baseline;
+            gap: 0.55rem;
+            margin-bottom: 0.35rem;
+        }
+        .st-key-rep_selector_panel .rsp-nav-label {
+            font-size: 0.82rem;
+            font-weight: 650;
+            color: var(--rp-text);
+        }
+        .st-key-rep_selector_panel .rsp-nav-count {
+            font-size: 0.75rem;
+            color: var(--rp-muted);
+        }
+
+        /* ── Nav row: strip inner border ── */
+        .st-key-rep_nav_row > [data-testid="stVerticalBlockBorderWrapper"] > div {
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+            background: transparent !important;
+        }
+
+        /* Selectbox inside nav row */
+        .st-key-rep_nav_row [data-baseweb="select"] > div {
+            background: var(--rp-bg) !important;
+            border-color: #d1d5db !important;
+            border-radius: 7px !important;
+        }
+        .st-key-rep_nav_row [data-baseweb="select"]:focus-within > div {
+            background: var(--rp-surface) !important;
+            border-color: var(--rp-blue) !important;
+            box-shadow: 0 0 0 3px rgba(37,99,235,0.11) !important;
+        }
+
+        /* Prev / Next buttons */
+        .st-key-rep_nav_row button[kind="secondary"] {
+            border: 1px solid var(--rp-border) !important;
+            background: var(--rp-surface) !important;
+            color: #374151 !important;
+            font-size: 0.84rem !important;
+            font-weight: 600 !important;
+            padding: 0.42rem 0.5rem !important;
+            border-radius: 7px !important;
+            box-shadow: none !important;
+        }
+        .st-key-rep_nav_row button[kind="secondary"]:hover:not(:disabled) {
+            border-color: #94a3b8 !important;
+            background: var(--rp-bg) !important;
+        }
+        .st-key-rep_nav_row button:disabled {
+            opacity: 0.35 !important;
+        }
+
+        /* Position counter */
+        .st-key-rep_selector_panel .rsp-position {
+            font-size: 0.75rem;
+            color: var(--rp-muted);
+            margin: 0.2rem 0 0;
+            text-align: right;
+        }
+
+        /* ================================================================== */
+        /*  3. Detail card                                                     */
+        /* ================================================================== */
+        /* The border=True container already supplies the card shell.
+           We just tighten its internal spacing. */
+        .st-key-rep_detail_card > [data-testid="stVerticalBlockBorderWrapper"] > div {
+            padding: 1.1rem 1.35rem 1.25rem !important;
+        }
+
+        /* ── Report header block ── */
+        .st-key-rep_detail_card .rd-header {
+            padding-bottom: 0.1rem;
+        }
+        .st-key-rep_detail_card .rd-chips {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+            flex-wrap: wrap;
+            margin-bottom: 0.38rem;
+        }
+        .st-key-rep_detail_card .rd-title {
+            font-size: 1.13rem;
+            font-weight: 750;
+            color: var(--rp-text);
+            letter-spacing: -0.02em;
+            line-height: 1.35;
+            margin: 0 0 0.32rem;
+            padding: 0;
+        }
+        .st-key-rep_detail_card .rd-meta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            gap: 0.2rem 0.45rem;
+            font-size: 0.82rem;
+            color: var(--rp-muted);
+            line-height: 1.55;
+        }
+        .st-key-rep_detail_card .rd-meta strong {
+            color: #1e293b;
+            font-weight: 600;
+        }
+        .st-key-rep_detail_card .rd-meta code {
+            background: #f1f5f9;
+            color: #374151;
+            padding: 0.03rem 0.28rem;
+            border-radius: 4px;
+            font-size: 0.78rem;
+        }
+        .st-key-rep_detail_card .rd-meta-sep {
+            color: #cbd5e1;
+            font-weight: 400;
+        }
+        /* Long file names wrap without exploding the row */
+        .st-key-rep_detail_card .rd-meta-file {
+            word-break: break-all;
+            overflow-wrap: anywhere;
+        }
+
+        /* ── Action buttons column ── */
+        .st-key-rep_detail_card [data-testid="stColumn"]:last-child
+            [data-testid="stVerticalBlock"] {
+            gap: 0.45rem !important;
+        }
+        .st-key-rep_detail_card [data-testid="stColumn"]:last-child button,
+        .st-key-rep_detail_card [data-testid="stColumn"]:last-child
+            .stDownloadButton button {
+            font-size: 0.83rem !important;
+            padding: 0.44rem 0.75rem !important;
+        }
+
+        /* ── Save-grade button: align with number input bottom ── */
+        .st-key-rep_detail_card .rd-save-push {
+            height: 1.55rem;
+        }
+
+        /* Tighten vertical rhythm inside the detail card */
+        .st-key-rep_detail_card [data-testid="stVerticalBlock"] {
+            gap: 0.6rem !important;
+        }
+
+        /* ================================================================== */
+        /*  4. Global spacing between page sections                           */
+        /* ================================================================== */
+        /* Reduce the default gap Streamlit adds between top-level blocks
+           inside the teacher page section */
+        .st-key-teacher_page_reports > [data-testid="stVerticalBlock"] {
+            gap: 0.75rem !important;
         }
         </style>
     """, unsafe_allow_html=True)

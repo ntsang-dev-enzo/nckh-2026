@@ -443,84 +443,172 @@ def _render_propose_topic(student_id):
 # -------------------------------------------------------------
 def _render_rag_assistant():
     page_header(
-        "Trợ lý AI (RAG)",
-        "Trợ lý AI tự động truy hồi thông tin quy định học vụ, biểu mẫu và giải đáp thắc mắc tài liệu đồ án.",
-        eyebrow="TTTN PORTAL / PHÂN HỆ SINH VIÊN",
-        header_label="Không gian Sinh viên",
+        "Trợ lý AI học thuật",
+        "Tra cứu quy chế đào tạo, hướng dẫn thực hiện đồ án, mốc thời gian và biểu mẫu tốt nghiệp.",
+        eyebrow="NCKH PORTAL / TRỢ LÝ AI",
+        header_label="Hỗ trợ sinh viên",
     )
 
     if "chat_history" not in st.session_state:
         st.session_state.chat_history = []
 
-    # Handle pending query from suggestion chips
-    pending_query = st.session_state.pop("_rag_pending_query", None)
+    # Xử lý câu hỏi được chọn từ các thẻ gợi ý (pending query)
+    if "_rag_pending_query" in st.session_state:
+        queued_query = st.session_state.pop("_rag_pending_query")
+        if queued_query:
+            st.session_state.chat_history.append({"role": "user", "content": queued_query})
+            with st.spinner("Trợ lý học thuật đang tra cứu quy chế và tài liệu học vụ liên quan..."):
+                resp = api_client.ask_rag_assistant(queued_query)
+                ai_answer = resp.get("answer") or "Hệ thống tạm thời chưa thể phản hồi. Vui lòng thử lại sau ít phút."
+                ai_sources = resp.get("sources") or []
+                st.session_state.chat_history.append({
+                    "role": "ai",
+                    "content": ai_answer,
+                    "sources": ai_sources
+                })
+            st.rerun()
 
+    # 1. Màn hình chào mừng và 4 thẻ gợi ý khi chưa có hội thoại
     if not st.session_state.chat_history:
-        st.markdown("""
-            <div style="background: linear-gradient(135deg, #ffffff 0%, #f0f7ff 100%); border: 1px solid #bfdbfe; border-radius: 14px; padding: 1.5rem 1.7rem; margin-bottom: 1.4rem; box-shadow: 0 4px 16px -2px rgba(37, 99, 235, 0.08);">
-                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.8rem; flex-wrap: wrap; gap: 8px;">
-                    <div style="display: flex; align-items: center; gap: 10px;">
-                        <span style="font-size: 1.6rem;">🤖</span>
-                        <div>
-                            <strong style="font-size: 1.12rem; color: #0f172a; letter-spacing: -0.02em;">Trợ lý AI Tra cứu Tài liệu Đồ án</strong>
-                            <div style="font-size: 0.82rem; color: #64748b;">Mô hình ngôn ngữ Qwen 3.5 9B & Cơ sở dữ liệu Vector Qdrant</div>
-                        </div>
+        with st.container(border=True):
+            st.markdown(
+                """
+                <div style="margin-bottom: 0.5rem;">
+                    <div style="font-size: 0.76rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 0.2rem;">
+                        Trung tâm Tra cứu Học vụ &amp; Đồ án
                     </div>
-                    <span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 9999px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #059669; font-size: 0.76rem; font-weight: 700;">
-                        <span style="width: 7px; height: 7px; border-radius: 50%; background: #10b981; display: inline-block;"></span>
-                        SẴN SÀNG
-                    </span>
+                    <div style="font-size: 1.15rem; font-weight: 750; color: #0f172a; letter-spacing: -0.02em;">
+                        Xin chào! Bạn cần hỗ trợ gì về đồ án tốt nghiệp?
+                    </div>
                 </div>
-                <p style="font-size: 0.92rem; color: #334155; margin: 0 0 1rem 0; line-height: 1.55;">
-                    Trợ lý AI được huấn luyện trên quy chế đào tạo, mẫu biểu đồ án và tài liệu hướng dẫn tốt nghiệp. Bạn có thể đặt câu hỏi hoặc bấm vào các chủ đề gợi ý bên dưới:
+                <p style="font-size: 0.92rem; color: #334155; line-height: 1.6; margin: 0 0 1rem 0;">
+                    Trợ lý học thuật được kết nối trực tiếp với nguồn dữ liệu quy định đào tạo, tiêu chí đánh giá và biểu mẫu báo cáo của Khoa. Bạn có thể nhập câu hỏi trực tiếp vào thanh bên dưới hoặc chọn nhanh các chủ đề thường gặp:
                 </p>
-            </div>
-        """, unsafe_allow_html=True)
+                """,
+                unsafe_allow_html=True
+            )
 
-        st.caption("GỢI Ý CÂU HỎI THƯỜNG GẶP:")
-        q_cols = st.columns(3)
-        prompts = [
-            ("Quy định chọn đề tài", "Mỗi sinh viên được chọn tối đa bao nhiêu đề tài và quy định hủy đăng ký thế nào?"),
-            ("Thời hạn & Định dạng nộp", "Thời hạn nộp báo cáo đồ án tốt nghiệp và quy cách định dạng file ra sao?"),
-            ("Tiêu chí đánh giá", "Đồ án tốt nghiệp được giảng viên hướng dẫn và hội đồng chấm điểm theo tiêu chí nào?"),
-        ]
-        for col, (label, prompt_text) in zip(q_cols, prompts):
-            with col:
-                if st.button(f"💡 {label}", key=f"rag_suggest_{label}", use_container_width=True, type="secondary"):
-                    st.session_state["_rag_pending_query"] = prompt_text
-                    st.rerun()
+            st.caption("CÂU HỎI THƯỜNG GẶP:")
+            prompts = [
+                (
+                    "Quy trình đăng ký đề tài",
+                    "Điều kiện chọn đề tài, số lượng sinh viên tối đa mỗi nhóm và cách duyệt đăng ký.",
+                    "Tôi cần những bước nào để đăng ký đề tài tốt nghiệp?",
+                    ":material/assignment:"
+                ),
+                (
+                    "Định dạng & Thời hạn nộp",
+                    "Quy cách nộp file Word (.docx), PDF, cấu trúc bài báo cáo và thời hạn mốc tiến độ.",
+                    "Báo cáo tiến độ cần nộp theo định dạng nào?",
+                    ":material/schedule:"
+                ),
+                (
+                    "Tiêu chí & Barem đánh giá",
+                    "Tiêu chí chấm điểm của Giảng viên hướng dẫn và Hội đồng thẩm định tốt nghiệp.",
+                    "Tiêu chí đánh giá đề tài gồm những gì?",
+                    ":material/fact_check:"
+                ),
+                (
+                    "Biểu mẫu & Hướng dẫn trình bày",
+                    "Mẫu đề cương chi tiết, bìa báo cáo chuẩn, trang nhận xét và quy chuẩn căn lề.",
+                    "Tôi có thể tìm biểu mẫu báo cáo ở đâu?",
+                    ":material/description:"
+                ),
+            ]
+
+            row1_col1, row1_col2 = st.columns(2)
+            with row1_col1:
+                p_title, p_desc, p_query, p_icon = prompts[0]
+                with st.container(border=True):
+                    st.markdown(f"**{p_title}**")
+                    st.caption(p_desc)
+                    if st.button("Hỏi câu này", key="rag_q1_btn", icon=p_icon, use_container_width=True, type="secondary"):
+                        st.session_state["_rag_pending_query"] = p_query
+                        st.rerun()
+
+            with row1_col2:
+                p_title, p_desc, p_query, p_icon = prompts[1]
+                with st.container(border=True):
+                    st.markdown(f"**{p_title}**")
+                    st.caption(p_desc)
+                    if st.button("Hỏi câu này", key="rag_q2_btn", icon=p_icon, use_container_width=True, type="secondary"):
+                        st.session_state["_rag_pending_query"] = p_query
+                        st.rerun()
+
+            row2_col1, row2_col2 = st.columns(2)
+            with row2_col1:
+                p_title, p_desc, p_query, p_icon = prompts[2]
+                with st.container(border=True):
+                    st.markdown(f"**{p_title}**")
+                    st.caption(p_desc)
+                    if st.button("Hỏi câu này", key="rag_q3_btn", icon=p_icon, use_container_width=True, type="secondary"):
+                        st.session_state["_rag_pending_query"] = p_query
+                        st.rerun()
+
+            with row2_col2:
+                p_title, p_desc, p_query, p_icon = prompts[3]
+                with st.container(border=True):
+                    st.markdown(f"**{p_title}**")
+                    st.caption(p_desc)
+                    if st.button("Hỏi câu này", key="rag_q4_btn", icon=p_icon, use_container_width=True, type="secondary"):
+                        st.session_state["_rag_pending_query"] = p_query
+                        st.rerun()
+
+    # 2. Thanh điều khiển hội thoại khi đã có tin nhắn
     else:
-        col_chat_title, col_chat_clear = st.columns([4, 1])
-        with col_chat_clear:
-            if st.button("Xóa hội thoại", icon=":material/delete_sweep:", key="clear_rag_history_btn", use_container_width=True, type="secondary"):
+        col_c_info, col_c_action = st.columns([3.8, 1.2])
+        with col_c_info:
+            user_msg_count = sum(1 for m in st.session_state.chat_history if m.get("role") == "user")
+            st.caption(f"Cuộc hội thoại hiện tại ({user_msg_count} câu hỏi đã gửi)")
+        with col_c_action:
+            if st.button("Làm mới hội thoại", icon=":material/refresh:", key="clear_chat_history_btn", use_container_width=True, type="secondary"):
                 st.session_state.chat_history = []
                 st.rerun()
 
+    # 3. Hiển thị nội dung tin nhắn và nguồn tài liệu RAG thực tế
     for msg in st.session_state.chat_history:
-        if msg["role"] == "user":
-            st.markdown(
-                f"<div class='chat-user'>"
-                f"<div style='display: flex; align-items: center; gap: 6px; margin-bottom: 5px; font-weight: 700; color: #1d4ed8; font-size: 0.85rem;'>"
-                f"<span>👤</span> <span>Bạn</span></div>"
-                f"<div>{msg['content']}</div></div>",
-                unsafe_allow_html=True
-            )
+        role = msg.get("role")
+        content = msg.get("content", "")
+        
+        if role == "user":
+            with st.chat_message("user", avatar=":material/person:"):
+                st.markdown(content)
         else:
-            st.markdown(
-                f"<div class='chat-ai'>"
-                f"<div style='display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-weight: 700; color: #047857; font-size: 0.85rem;'>"
-                f"<span>🤖</span> <span>Trợ lý AI (Qwen 3.5 & Qdrant)</span></div>"
-                f"<div>{msg['content']}</div></div>",
-                unsafe_allow_html=True
-            )
+            with st.chat_message("assistant", avatar=":material/school:"):
+                st.markdown(content)
+                
+                # Hiển thị nguồn trích dẫn thực tế nếu có
+                sources = msg.get("sources") or []
+                if sources:
+                    with st.expander(f"Nguồn tài liệu tham khảo ({len(sources)} đoạn trích liên quan)", expanded=False, icon=":material/menu_book:"):
+                        for idx, src in enumerate(sources, 1):
+                            meta = src.get("metadata") or {}
+                            file_title = meta.get("file_name") or src.get("doc_id") or f"Tài liệu #{idx}"
+                            score = src.get("score")
+                            score_tag = f" &nbsp;•&nbsp; *Độ phù hợp: {round(score * 100)}%*" if score is not None else ""
+                            
+                            st.markdown(f"**{idx}. {file_title}**{score_tag}")
+                            text_snip = (src.get("text") or "").strip()
+                            if text_snip:
+                                st.caption(f'"{text_snip}"')
+                            if idx < len(sources):
+                                st.divider()
 
-    user_query = pending_query or st.chat_input("Đặt câu hỏi về đề tài, tài liệu hoặc phương pháp nghiên cứu...")
-    if user_query:
-        st.session_state.chat_history.append({"role": "user", "content": user_query})
-        with st.spinner("Trợ lý AI đang tra cứu trong Qdrant vector database..."):
-            resp = api_client.ask_rag_assistant(user_query)
-            ai_answer = resp.get("answer", "Không nhận được phản hồi.")
-            st.session_state.chat_history.append({"role": "ai", "content": ai_answer})
+    # 4. Ô nhập câu hỏi (Chat Input)
+    is_active_tab = (st.session_state.get("student_section") == "Trợ lý AI (RAG)")
+    if is_active_tab:
+        user_input = st.chat_input("Đặt câu hỏi về đề tài, quy chế hoặc tài liệu tốt nghiệp...")
+        if user_input:
+            st.session_state.chat_history.append({"role": "user", "content": user_input})
+            with st.spinner("Trợ lý học thuật đang tra cứu quy chế và tài liệu liên quan..."):
+                resp = api_client.ask_rag_assistant(user_input)
+                ai_answer = resp.get("answer") or "Hệ thống tạm thời chưa thể phản hồi. Vui lòng thử lại sau ít phút."
+                ai_sources = resp.get("sources") or []
+                st.session_state.chat_history.append({
+                    "role": "ai",
+                    "content": ai_answer,
+                    "sources": ai_sources
+                })
             st.rerun()
 
 

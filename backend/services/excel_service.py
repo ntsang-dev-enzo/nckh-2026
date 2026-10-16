@@ -15,7 +15,7 @@ def build_grade_report_excel(rows: List[Dict[str, Any]]) -> bytes:
     ws.title = "Danh sach diem"
 
     # Title header
-    ws.merge_cells("A1:I1")
+    ws.merge_cells("A1:J1")
     title_cell = ws["A1"]
     title_cell.value = "BẢNG TỔNG HỢP ĐIỂM BÁO CÁO ĐỀ TÀI TỐT NGHIỆP"
     title_cell.font = Font(name="Arial", size=14, bold=True, color="1F497D")
@@ -27,6 +27,7 @@ def build_grade_report_excel(rows: List[Dict[str, Any]]) -> bytes:
         ("STT", 8),
         ("Mã đề tài", 18),
         ("Tên đề tài", 42),
+        ("Loại đồ án", 22),
         ("Sinh viên", 26),
         ("Giảng viên", 26),
         ("Học kỳ", 22),
@@ -67,6 +68,7 @@ def build_grade_report_excel(rows: List[Dict[str, Any]]) -> bytes:
             i + 1,
             r.get("topicId") or r.get("topic_id") or "",
             r.get("topicTitle") or r.get("topic_title") or r.get("title") or "",
+            r.get("topicType") or r.get("topic_type") or "Khóa luận tốt nghiệp",
             r.get("studentName") or r.get("student_name") or "",
             r.get("teacherName") or r.get("teacher_name") or "",
             r.get("semester") or "",
