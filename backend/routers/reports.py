@@ -86,11 +86,12 @@ logger = logging.getLogger("reports")
 def _async_ai_summary_and_index(report_id: int, extracted_text: str, file_name: str, topic_id: str, student_id: str):
     """
     Tiến trình xử lý ngầm (Asynchronous Worker) tại máy chủ:
-    1. Tự động gọi mô hình AI Ollama Qwen 3.5 9B (hoặc TextRank fallback) để sinh bản tóm tắt 5 mục.
+    1. Tự động gọi mô hình AI Ollama Qwen 3 14B để sinh bản tóm tắt chi tiết, chuyên sâu 5 mục.
     2. Cập nhật kết quả tóm tắt vào CSDL (bảng topic_reports).
-    3. Lập chỉ mục tài liệu vào Qdrant Vector Database phục vụ RAG Chatbot.
+    3. Lập chỉ mục tài liệu vào Qdrant Vector Database với đầy đủ phân quyền student_id & teacher_id.
     """
     try:
+        summary = ""
         if extracted_text and len(extracted_text.strip()) > 30:
             summary = generate_report_summary(extracted_text, file_name)
             if summary:
@@ -98,12 +99,38 @@ def _async_ai_summary_and_index(report_id: int, extracted_text: str, file_name: 
                     "UPDATE topic_reports SET summary = %s, updated_at = NOW() WHERE id = %s",
                     (summary, report_id)
                 )
+
+        # Lấy teacher_id từ bảng topics để phân quyền cho Giảng viên hướng dẫn
+        teacher_id = ""
+        topic_title = ""
+        try:
+            top_row = db.fetch_one("SELECT teacher_id, title FROM topics WHERE id = %s", (topic_id,))
+            if top_row:
+                teacher_id = str(top_row.get("teacher_id") or "")
+                topic_title = top_row.get("title") or ""
+        except Exception:
+            pass
+
         # Index vào Qdrant RAG
         try:
+            full_index_text = extracted_text
+            if summary:
+                full_index_text = f"TÓM TẮT ĐỒ ÁN:\n{summary}\n\nNỘI DUNG TOÀN VĂN BÁO CÁO:\n{extracted_text}"
+
             rag_service.index_document(
                 doc_id=f"report_{report_id}",
-                text=extracted_text,
-                metadata={"topic_id": topic_id, "student_id": student_id, "file_name": file_name}
+                text=full_index_text,
+                metadata={
+                    "report_id": report_id,
+                    "topic_id": str(topic_id),
+                    "student_id": str(student_id),
+                    "teacher_id": teacher_id,
+                    "file_name": file_name,
+                    "title": topic_title or file_name,
+                    "doc_type": "student_report",
+                    "is_public": False,
+                    "is_confidential_teacher": False
+                }
             )
         except Exception as rag_err:
             logger.warning(f"Qdrant RAG index note for report {report_id}: {rag_err}")
@@ -151,10 +178,26 @@ def upload_report_json(
         worker_thread.start()
     else:
         try:
+            top_row = db.fetch_one("SELECT teacher_id, title FROM topics WHERE id = %s", (topic_id,))
+            teacher_id = str(top_row.get("teacher_id") or "") if top_row else ""
+            topic_title = top_row.get("title") if top_row else ""
+            full_idx_text = extracted_text
+            if ai_summary:
+                full_idx_text = f"TÓM TẮT ĐỒ ÁN:\n{ai_summary}\n\nNỘI DUNG TOÀN VĂN BÁO CÁO:\n{extracted_text}"
             rag_service.index_document(
                 doc_id=f"report_{report_id}",
-                text=extracted_text,
-                metadata={"topic_id": topic_id, "student_id": student_id, "file_name": file_name}
+                text=full_idx_text,
+                metadata={
+                    "report_id": report_id,
+                    "topic_id": str(topic_id),
+                    "student_id": str(student_id),
+                    "teacher_id": teacher_id,
+                    "file_name": file_name,
+                    "title": topic_title or file_name,
+                    "doc_type": "student_report",
+                    "is_public": False,
+                    "is_confidential_teacher": False
+                }
             )
         except Exception:
             pass

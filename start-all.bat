@@ -3,7 +3,7 @@ cd /d "%~dp0"
 title NCKH 2026 - Khoi dong toan bo he thong (Ollama AI + FastAPI + Streamlit)
 echo ===================================================
 echo   Dang khoi dong he thong NCKH 2026:
-echo   - Local AI:  Ollama Qwen 3.5 9B (Port 11434)
+echo   - Local AI:  Ollama Qwen 3 14B (Port 11434)
 echo   - Backend:   Python FastAPI    (Port 8000)
 echo   - Frontend:  Streamlit UI      (Port 8501)
 echo   - RAG/NLP:   Qdrant Vector DB + TextRank Fallback
@@ -34,13 +34,13 @@ if %errorlevel% equ 0 (
 
 if not "%OLLAMA_CMD%"=="" (
     echo [*] Dang khoi chay ngam Ollama AI Server...
-    start "Ollama AI Server (Qwen 3.5 9B)" /min "%OLLAMA_CMD%" serve
+    start "Ollama AI Server (Qwen 3 14B)" /min "%OLLAMA_CMD%" serve
     ping -n 3 127.0.0.1 > nul
     goto start_services
 )
 
 echo [!] Chu y: May chua cai Ollama - He thong se tu dong dung TextRank NLP Engine [Zero-Crash Fallback].
-echo     De cai dat Ollama va tai Qwen 3.5 9B, chay file setup-ollama.bat
+echo     De cai dat Ollama va tai Qwen 3 14B, chay file setup-ollama.bat
 
 :start_services
 REM 2. Khoi dong Backend FastAPI
@@ -58,7 +58,7 @@ echo ===================================================
 echo   He thong da khoi dong thanh cong!
 echo   - Giao dien nguoi dung: http://localhost:8501
 echo   - Tai lieu Swagger API: http://127.0.0.1:8000/docs
-echo   - May chu AI Local:     http://127.0.0.1:11434 [Qwen 3.5 9B]
+echo   - May chu AI Local:     http://127.0.0.1:11434 [Qwen 3 14B]
 echo ===================================================
 echo.
 pause

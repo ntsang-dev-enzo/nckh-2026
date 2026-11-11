@@ -226,10 +226,16 @@ def check_turnitin(text: str = None, title: str = None, description: str = None,
     except:
         return {"similarityScore": 0.0, "highestMatch": None}
 
-def ask_rag_assistant(query: str, topic_id: Optional[str] = None):
+def ask_rag_assistant(query: str, topic_id: Optional[str] = None, user_id: Optional[str] = None, role: Optional[str] = None):
     url = f"{BASE_URL}/api/rag/ask"
     try:
-        res = requests.post(url, json={"query": query, "topicId": topic_id}, timeout=20)
+        payload = {
+            "query": query,
+            "topicId": topic_id,
+            "userId": user_id,
+            "role": role
+        }
+        res = requests.post(url, json=payload, timeout=120)
         ok, data = handle_response(res)
         return data if ok else {"answer": "Không thể kết nối đến trợ lý AI."}
     except Exception as e:
@@ -442,3 +448,136 @@ def mark_notification_read(notif_id):
         res = requests.patch(f"{BASE_URL}/api/notifications/{notif_id}/read", timeout=10)
         return handle_response(res)
     except Exception as e: return False, str(e)
+
+
+# =============================================================================
+# AI ACADEMIC ASSISTANT (CONVERSATIONS & STREAMING)
+# =============================================================================
+
+def get_chat_conversations(user_id: str, role: str) -> List[Dict[str, Any]]:
+    """Lấy danh sách các cuộc trò chuyện của người dùng."""
+    try:
+        res = requests.get(
+            f"{BASE_URL}/api/chat/conversations",
+            params={"userId": user_id, "role": role},
+            timeout=10
+        )
+        ok, data = handle_response(res)
+        return data.get("conversations", []) if ok and isinstance(data, dict) else []
+    except Exception as e:
+        print(f"[API] get_chat_conversations error: {e}")
+        return []
+
+
+def create_chat_conversation(user_id: str, role: str, title: str = "Cuộc trò chuyện mới") -> Optional[Dict[str, Any]]:
+    """Tạo một cuộc trò chuyện mới."""
+    try:
+        res = requests.post(
+            f"{BASE_URL}/api/chat/conversations",
+            json={"userId": user_id, "role": role, "title": title},
+            timeout=10
+        )
+        ok, data = handle_response(res)
+        return data.get("conversation") if ok and isinstance(data, dict) else None
+    except Exception as e:
+        print(f"[API] create_chat_conversation error: {e}")
+        return None
+
+
+def rename_chat_conversation(conv_id: str, user_id: str, new_title: str):
+    """Đổi tên cuộc trò chuyện."""
+    try:
+        res = requests.patch(
+            f"{BASE_URL}/api/chat/conversations/{conv_id}",
+            json={"userId": user_id, "title": new_title},
+            timeout=10
+        )
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+
+def delete_chat_conversation(conv_id: str, user_id: str):
+    """Xóa cuộc trò chuyện."""
+    try:
+        res = requests.delete(
+            f"{BASE_URL}/api/chat/conversations/{conv_id}",
+            params={"userId": user_id},
+            timeout=10
+        )
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
+
+def get_chat_messages(conv_id: str, user_id: str, role: str) -> List[Dict[str, Any]]:
+    """Lấy toàn bộ tin nhắn trong cuộc trò chuyện."""
+    try:
+        res = requests.get(
+            f"{BASE_URL}/api/chat/conversations/{conv_id}/messages",
+            params={"userId": user_id, "role": role},
+            timeout=10
+        )
+        ok, data = handle_response(res)
+        return data.get("messages", []) if ok and isinstance(data, dict) else []
+    except Exception as e:
+        print(f"[API] get_chat_messages error: {e}")
+        return []
+
+
+def get_instant_faq_answer(conv_id: str, prompt_key: str, user_id: str, role: str) -> Dict[str, Any]:
+    """
+    Lấy câu trả lời chuẩn bị sẵn tức thì (<50ms) cho các câu hỏi phổ biến.
+    Tự động truy xuất dữ liệu động từ DB theo Zero Trust, lưu lịch sử và đính kèm Internal Links.
+    """
+    url = f"{BASE_URL}/api/chat/instant-faq"
+    payload = {
+        "conversationId": conv_id,
+        "promptKey": prompt_key,
+        "userId": user_id,
+        "role": role
+    }
+    try:
+        res = requests.post(url, json=payload, timeout=10)
+        ok, data = handle_response(res)
+        if ok and isinstance(data, dict):
+            return data
+        return {"ok": False, "error": str(data)}
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
+
+
+def stream_chat_response(conv_id: str, message: str, user_id: str, role: str):
+    """
+    Gọi endpoint streaming SSE và yield từng event parsed:
+    - {'type': 'token', 'token': '...'}
+    - {'type': 'sources', 'sources': [...]}
+    - {'type': 'conv_renamed', 'new_title': '...'}
+    - {'type': 'done', 'full_text': '...', 'internal_links': [...]}
+    """
+    url = f"{BASE_URL}/api/chat/stream"
+    payload = {
+        "conversationId": conv_id,
+        "message": message,
+        "userId": user_id,
+        "role": role
+    }
+    try:
+        with requests.post(url, json=payload, stream=True, timeout=120) as resp:
+            if resp.status_code != 200:
+                yield {"type": "error", "error": f"Lỗi máy chủ: {resp.status_code} - {resp.text}"}
+                return
+
+            for line in resp.iter_lines():
+                if line:
+                    decoded = line.decode("utf-8").strip()
+                    if decoded.startswith("data: "):
+                        json_str = decoded[6:]
+                        try:
+                            event = json.loads(json_str)
+                            yield event
+                        except Exception:
+                            continue
+    except Exception as e:
+        yield {"type": "error", "error": f"Lỗi kết nối AI: {str(e)}"}
+

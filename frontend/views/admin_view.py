@@ -3,6 +3,7 @@ from collections import Counter
 
 import streamlit as st
 from frontend import api_client
+from frontend.academic_chat_component import render_academic_chat_workspace
 from frontend.admin_components import (
     ROLE_LABELS, SECTIONS, apply_admin_section_visibility, data_table, empty_state, page_header, section_header,
     render_admin_sidebar,
@@ -38,6 +39,8 @@ def render_admin_view(user: dict):
                 _render_academic(semesters, faculties, majors, classes)
             with st.container(key="admin_page_config"):
                 _render_config(cfg)
+            with st.container(key="admin_page_rag_assistant"):
+                render_academic_chat_workspace(user, role="admin")
 
 def _render_overview(users, topics, stats):
     page_header("Tổng quan đào tạo", "Theo dõi người dùng, đề tài và kết quả báo cáo trên toàn hệ thống.")

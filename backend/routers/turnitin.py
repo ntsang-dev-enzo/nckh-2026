@@ -19,6 +19,9 @@ class TurnitinCheckRequest(BaseModel):
 class RAGAskRequest(BaseModel):
     query: str
     topicId: Optional[str] = None
+    userId: Optional[str] = None
+    user_id: Optional[str] = None
+    role: Optional[str] = None
 
 @router.post("/api/check-turnitin")
 def check_turnitin(payload: TurnitinCheckRequest):
@@ -58,5 +61,18 @@ def ask_rag_assistant(payload: RAGAskRequest):
     if not payload.query or not payload.query.strip():
         raise HTTPException(status_code=400, detail="Câu hỏi không được để trống")
     
-    res = rag_service.answer_query(payload.query, topic_id=payload.topicId)
+    uid = payload.userId or payload.user_id
+    res = rag_service.answer_query(
+        query=payload.query.strip(),
+        topic_id=payload.topicId,
+        user_id=uid,
+        user_role=payload.role
+    )
     return res
+
+@router.post("/api/rag/sync")
+def sync_rag_corpus():
+    """Đồng bộ lại toàn bộ kho đề tài và báo cáo sinh viên vào Qdrant."""
+    import threading
+    threading.Thread(target=rag_service.sync_corpus_into_qdrant, daemon=True).start()
+    return {"message": "Đang đồng bộ dữ liệu vào Qdrant trong tiến trình ngầm."}

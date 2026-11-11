@@ -8,9 +8,9 @@ from frontend.auth_session import clear_login_session
 
 
 ROLE_LABELS = {"admin": "Quản trị viên", "teacher": "Giảng viên", "student": "Sinh viên"}
-SECTIONS = ("Tổng quan", "Người dùng", "Danh mục đào tạo", "Cấu hình hệ thống")
-SECTION_KEYS = dict(zip(SECTIONS, ("overview", "users", "academic", "config")))
-SECTION_ICONS = (":material/dashboard:", ":material/group:", ":material/school:", ":material/settings:")
+SECTIONS = ("Tổng quan", "Người dùng", "Danh mục đào tạo", "Cấu hình hệ thống", "Trợ lý AI (RAG)")
+SECTION_KEYS = dict(zip(SECTIONS, ("overview", "users", "academic", "config", "rag_assistant")))
+SECTION_ICONS = (":material/dashboard:", ":material/group:", ":material/school:", ":material/settings:", ":material/smart_toy:")
 
 
 # Teacher sections
@@ -20,6 +20,7 @@ TEACHER_SECTIONS = (
     "Tạo đề tài mới",
     "Duyệt đề xuất",
     "Đánh giá & Tóm tắt báo cáo",
+    "Trợ lý AI (RAG)",
     "Xuất Excel",
 )
 TEACHER_SECTION_KEYS = dict(zip(TEACHER_SECTIONS, (
@@ -28,6 +29,7 @@ TEACHER_SECTION_KEYS = dict(zip(TEACHER_SECTIONS, (
     "create_topic",
     "proposals",
     "reports",
+    "rag_assistant",
     "export_excel",
 )))
 TEACHER_SECTION_ICONS = (
@@ -36,6 +38,7 @@ TEACHER_SECTION_ICONS = (
     ":material/add_circle:",
     ":material/rule:",
     ":material/assignment:",
+    ":material/smart_toy:",
     ":material/table_chart:",
 )
 

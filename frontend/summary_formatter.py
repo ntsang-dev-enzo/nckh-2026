@@ -12,22 +12,22 @@ import streamlit as st
 # Tech stack keywords to automatically detect and highlight as badges
 KNOWN_TECH_KEYWORDS = [
     "Python", "FastAPI", "Streamlit", "PostgreSQL", "MySQL", "SQLite", "MariaDB",
-    "Qdrant", "Qwen 3.5 9B", "Qwen 3.5 7B", "Qwen 2.5", "Qwen", "PyTorch", "CUDA", "RTX",
+    "Qdrant", "Qwen 3 14B", "Qwen 3", "Qwen 14B", "Qwen 3.5 9B", "Qwen 2.5 14B", "Qwen 2.5", "Qwen", "PyTorch", "CUDA", "RTX",
     "PyMuPDF", "pdfplumber", "python-docx", "LibreOffice", "ODT", "Docker",
     "JWT", "Bcrypt", "Argon2id", "RESTful API", "REST API", "Microservices",
     "React", "Vue", "Node.js", "Express", "TypeScript", "JavaScript",
-    "Tailwind", "Bootstrap", "MongoDB", "Redis", "TextRank", "RAG", "LLM"
+    "Tailwind", "Bootstrap", "MongoDB", "Redis", "TextRank", "RAG", "LLM", "LangChain"
 ]
 
 SECTION_CONFIGS = [
     {
         "key": "objectives",
         "match": [
-            "mục tiêu", "muc tieu",
-            "1. mục tiêu", "1. muc tieu",
+            "mục tiêu & bối cảnh", "mục tiêu", "muc tieu", "bối cảnh",
+            "1. mục tiêu", "1. muc tieu", "1. bối cảnh",
             "1. MUC TIEU",
         ],
-        "display_title": "1. MỤC TIÊU ĐỀ TÀI",
+        "display_title": "1. MỤC TIÊU & BỐI CẢNH ĐỀ TÀI",
         "icon": ":material/track_changes:",
         "emoji_symbol": "🎯",
         "css_class": "section-blue",
@@ -37,11 +37,11 @@ SECTION_CONFIGS = [
     {
         "key": "implementation",
         "match": [
-            "nội dung thực hiện", "nội dung", "quy trình",
-            "2. nội dung", "2. noi dung",
+            "nội dung & quy trình", "nội dung thực hiện", "nội dung", "quy trình",
+            "2. nội dung", "2. noi dung", "2. quy trình",
             "2. NOI DUNG",
         ],
-        "display_title": "2. NỘI DUNG THỰC HIỆN",
+        "display_title": "2. NỘI DUNG & QUY TRÌNH THỰC HIỆN",
         "icon": ":material/fact_check:",
         "emoji_symbol": "📋",
         "css_class": "section-indigo",
@@ -51,8 +51,8 @@ SECTION_CONFIGS = [
     {
         "key": "features",
         "match": [
-            "chức năng chính", "chức năng", "tính năng",
-            "3. chức năng", "3. chuc nang",
+            "chức năng chính", "chức năng", "tính năng", "phân hệ",
+            "3. chức năng", "3. chuc nang", "3. tính năng",
             "3. CHUC NANG",
         ],
         "display_title": "3. CHỨC NĂNG CHÍNH CỦA HỆ THỐNG",
@@ -65,11 +65,11 @@ SECTION_CONFIGS = [
     {
         "key": "technologies",
         "match": [
-            "công nghệ", "kiến trúc",
-            "4. công nghệ", "4. cong nghe",
+            "công nghệ, kiến trúc", "công nghệ & kiến trúc", "công nghệ", "kiến trúc", "cơ sở dữ liệu",
+            "4. công nghệ", "4. cong nghe", "4. kiến trúc",
             "4. CONG NGHE",
         ],
-        "display_title": "4. CÔNG NGHỆ & KIẾN TRÚC SỬ DỤNG",
+        "display_title": "4. CÔNG NGHỆ, KIẾN TRÚC & CƠ SỞ DỮ LIỆU",
         "icon": ":material/terminal:",
         "emoji_symbol": "🛠️",
         "css_class": "section-teal",
@@ -80,11 +80,11 @@ SECTION_CONFIGS = [
     {
         "key": "results",
         "match": [
-            "kết quả đạt được", "kết quả", "đánh giá",
-            "5. kết quả", "5. ket qua",
+            "kết quả đạt được, thực nghiệm", "kết quả đạt được", "kết quả", "đánh giá", "thực nghiệm",
+            "5. kết quả", "5. ket qua", "5. đánh giá", "5. thực nghiệm",
             "5. KET QUA",
         ],
-        "display_title": "5. KẾT QUẢ ĐẠT ĐƯỢC & ĐÁNH GIÁ",
+        "display_title": "5. KẾT QUẢ ĐẠT ĐƯỢC, THỰC NGHIỆM & ĐÁNH GIÁ",
         "icon": ":material/emoji_events:",
         "emoji_symbol": "🏆",
         "css_class": "section-emerald",
@@ -180,7 +180,7 @@ def parse_summary_into_sections(raw_text: str) -> Dict[str, Any]:
     def save_current_section():
         nonlocal current_sec_cfg, current_items
         if current_sec_cfg and current_items:
-            combined_text = " ".join(current_items)
+            combined_text = "\n\n".join(current_items)
             tags = extract_tech_tags(combined_text) if current_sec_cfg.get("has_pills") else []
             sections.append({
                 "cfg": current_sec_cfg,
@@ -254,7 +254,7 @@ def render_ai_summary_card(raw_summary: str, file_name: str = "", report_id: Opt
     parsed = parse_summary_into_sections(raw_summary)
     sections = parsed["sections"]
     doc_name = file_name or parsed["metadata"]["file_name"] or "Báo cáo đồ án tốt nghiệp"
-    engine_badge_text = "Ollama Qwen 3.5 9B (GPU CUDA)"
+    engine_badge_text = "Ollama Qwen 3 14B (GPU CUDA)"
 
     # Dự phòng hiển thị dạng các đoạn văn nếu không trích xuất được 5 section chuẩn
     if not sections:
@@ -300,13 +300,17 @@ def render_ai_summary_card(raw_summary: str, file_name: str = "", report_id: Opt
             pill_spans = "".join([f"<span class='ai-tech-pill'>{html.escape(t)}</span>" for t in tags])
             pills_html = f"<div class='ai-tech-pills'>{pill_spans}</div>"
 
+        # Đoạn văn bản chi tiết (hỗ trợ nhiều đoạn van cách nhau bằng \n\n)
+        paragraphs = [p.strip() for p in text_content.split("\n\n") if p.strip()]
+        p_html = "".join([f'<p class="ai-paragraph-text" style="margin-bottom: 0.6rem;">{html.escape(p)}</p>' for p in paragraphs]) if paragraphs else f'<p class="ai-paragraph-text">{html.escape(text_content)}</p>'
+
         block_html = (
             f'<div class="ai-paragraph-block">'
             f'<div class="ai-paragraph-title">'
             f'<span>{cfg["emoji_symbol"]}</span>'
             f'<span>{cfg["display_title"]}</span>'
             f'</div>'
-            f'<p class="ai-paragraph-text">{html.escape(text_content)}</p>'
+            f'{p_html}'
             f'{pills_html}'
             f'</div>'
         )

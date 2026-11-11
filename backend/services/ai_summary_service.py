@@ -1,10 +1,11 @@
 """
 AI Summary Service - NCKH 2026
 ================================
-Tự động tóm tắt báo cáo đồ án bằng duy nhất 1 mô hình AI local:
-Ollama Qwen 3.5 9B (GPU CUDA Acceleration).
-Dự phòng thuật toán ngoại tuyến khi chưa bật Ollama: Local TextRank Engine.
-Không dùng cloud API (Gemini, OpenAI) - Đảm bảo an toàn và bảo mật dữ liệu tuyệt đối.
+Tự động tóm tắt báo cáo đồ án bằng mô hình AI local:
+Ollama Qwen 3 14B [qwen3:14b] (GPU CUDA Acceleration).
+Dự phòng ngoại tuyến: Local TextRank Engine.
+Không dùng cloud API bên ngoài - Đảm bảo an toàn và bảo mật dữ liệu tuyệt đối.
+Bản tóm tắt dài, chi tiết, chuyên sâu và bám sát tuyệt đối nội dung file gốc sinh viên nộp.
 """
 
 import re
@@ -59,13 +60,13 @@ def detect_compute_device() -> Tuple[str, str]:
     return "cpu", "CPU"
 
 
-def _filter_and_extract_smart_context(extracted_text: str, max_chars: int = 15000) -> str:
+def _filter_and_extract_smart_context(extracted_text: str, max_chars: int = 36000) -> str:
     """
     Xu ly thong minh cac tinh huong tai lieu thuc te:
     1. Loc bo nhieu: muc luc (cham cham dai va so trang), danh muc bang/hinh, so trang roi rac.
-    2. Xu ly tai lieu dai (hang chuc trang): Trich xuat thong minh da vung (Mo dau, Kien truc o giua, Ket qua o cuoi)
-       dam bao AI luon nam tron ven ca 5 khia canh cot loi.
-    3. Xu ly tai lieu ngan / de cuong: Giu tron ven ngu canh thuc te de danh gia khach quan.
+    2. Mo rong do dai ngu canh toi da (len toi 36.000 ky tu) de mo hinh Qwen 3 14B nam tron ven
+       chi tiet chuyen sau tu file goc ma sinh vien da nop.
+    3. Trich xuat thong minh da vung neu tai lieu qua dai (Mo dau, Kien truc giua, Ket qua o cuoi).
     """
     if not extracted_text:
         return ""
@@ -92,14 +93,14 @@ def _filter_and_extract_smart_context(extracted_text: str, max_chars: int = 1500
     if len(cleaned_text) <= max_chars:
         return cleaned_text
 
-    # Trich xuat phan doan chien luoc (Strategic Multi-Zone Sampling):
-    # Vung 1 (Mo dau, ly do, muc tieu de tai)
-    zone1_budget = int(max_chars * 0.35)
+    # Trich xuat phan doan chien luoc mo rong cho tai lieu rat dai:
+    # Vung 1 (Mo dau, ly do, muc tieu, bai toan nghien cuu)
+    zone1_budget = int(max_chars * 0.32)
     zone1 = cleaned_text[:zone1_budget].strip()
 
-    # Vung 2 (Kien truc he thong, cong nghe va chuc nang chinh o giua tai lieu)
-    zone2_budget = int(max_chars * 0.40)
-    mid_start = int(len(cleaned_text) * 0.32)
+    # Vung 2 (Kien truc he thong, cong nghe va chuc nang chi tiet o giua tai lieu)
+    zone2_budget = int(max_chars * 0.42)
+    mid_start = int(len(cleaned_text) * 0.30)
     mid_match = re.search(
         r"(chương\s+[2-4]|kiến trúc|công nghệ|thiết kế hệ thống|chức năng|cơ sở dữ liệu|triển khai)",
         cleaned_text[mid_start:],
@@ -108,87 +109,106 @@ def _filter_and_extract_smart_context(extracted_text: str, max_chars: int = 1500
     if mid_match:
         start_idx = mid_start + mid_match.start()
     else:
-        start_idx = int(len(cleaned_text) * 0.40)
+        start_idx = int(len(cleaned_text) * 0.35)
     zone2 = cleaned_text[start_idx : start_idx + zone2_budget].strip()
 
-    # Vung 3 (Ket qua thuc nghiem, danh gia, ket luan o cuoi tai lieu)
-    zone3_budget = int(max_chars * 0.25)
+    # Vung 3 (Ket qua thuc nghiem, danh gia, kiem thu, ket luan o cuoi tai lieu)
+    zone3_budget = int(max_chars * 0.26)
     zone3 = cleaned_text[-zone3_budget:].strip()
 
     return (
         f"{zone1}\n\n"
-        f"[... NỘI DUNG THIẾT KẾ KIẾN TRÚC & CÔNG NGHỆ CHÍNH ...]\n\n"
+        f"[... NỘI DUNG THIẾT KẾ KIẾN TRÚC, PHÂN HỆ VÀ CÔNG NGHỆ CHÍNH TỪ FILE GỐC ...]\n\n"
         f"{zone2}\n\n"
-        f"[... KẾT QUẢ ĐẠT ĐƯỢC, THỰC NGHIỆM & ĐÁNH GIÁ ĐỒ ÁN ...]\n\n"
+        f"[... KẾT QUẢ ĐẠT ĐƯỢC, KIỂM THỬ THỰC TẾ & ĐÁNH GIÁ ĐỒ ÁN TỪ FILE GỐC ...]\n\n"
         f"{zone3}"
     )
 
 
 _SYSTEM_PROMPT = (
     "Ban la Chuyen gia Tham dinh Hoc thuat va Phan bien Do an Tot nghiep nganh Cong nghe Thong tin.\n"
-    "Nhiem vu: Doc ky toan bo noi dung bao cao va viet BAN TOM TAT DIEU HANH SUC TICH, CHUYEN NGHIEP "
-    "danh cho Giang vien huong dan va Hoi dong cham diem nam bat ro rang ban chat ky thuat cua de tai.\n\n"
-    "NGUYEN TAC TRINH BAY (BAT BUOC):\n"
-    "1. KHONG chia o hop. Trinh bay thanh 5 DOAN VAN MACH LAC (paragraphs), moi muc la mot doan van sau sac "
-    "gom tu 2 den 4 cau van hoan chinh, giai thich dung ban chat bai toan, khong viet cat dut quang.\n"
-    "2. Dung dung 5 tieu de doan van:\n"
-    "   1. MỤC TIÊU ĐỀ TÀI:\n"
-    "   2. NỘI DUNG THỰC HIỆN:\n"
+    "Nhiem vu: Doc ky toan bo noi dung bao cao goc do sinh vien nop va viet BAN TOM TAT DIEU HANH CHUYEN SAU, "
+    "CHI TIET VA TOAN DIEN nhat, giup Giang vien huong dan va Hoi dong nam bat tron ven toan bo gia tri hoc thuat "
+    "va ban chat ky thuat cua de tai.\n\n"
+    "YEU CAU COT LOI (BAT BUOC TUAN THU):\n"
+    "1. DO DAI VA DO DAY DU: Khong viet tom tat so sai. Moi muc phai la phan phan tich can ke gom 2 den 3 doan van "
+    "mach lac hoac tu 8 den 15 dong, phan tich ro ban chat va nguyen ly, khong viet cat dut quang.\n"
+    "2. BAM SAT 100% FILE GOC: Moi thong tin ve muc tieu, nghiep vu, danh sach module, co so du lieu, ngon ngu, "
+    "framework, chi so kiem thu phai duoc trich xuat trung thuc tu file sinh vien nop. Tuyet doi khong bia dat "
+    "tinh nang hay nhan xet chung chung sao rong.\n"
+    "3. TRINH BAY DUNG 5 TIEU DE CHUAN SAU:\n"
+    "   1. MỤC TIÊU & BỐI CẢNH ĐỀ TÀI:\n"
+    "   2. NỘI DUNG & QUY TRÌNH THỰC HIỆN:\n"
     "   3. CHỨC NĂNG CHÍNH CỦA HỆ THỐNG:\n"
-    "   4. CÔNG NGHỆ & KIẾN TRÚC SỬ DỤNG:\n"
-    "   5. KẾT QUẢ ĐẠT ĐƯỢC & ĐÁNH GIÁ:\n\n"
-    "XU LY THONG MINH CAC TINH HUONG THUC TE:\n"
-    "- Tai lieu ky thuat chuyen sau: Neu ro kien truc tong the, ngan xep cong nghe va chuc nang cot loi.\n"
-    "- Tai lieu de cuong / ngan gon: Danh gia dung pham vi thuc te, khong bia dat tinh nang chua co.\n"
-    "- Tai lieu co bang bieu / ma nguon: Khai quat hoa thanh giai phap va quy trinh nghiep vu, khong chep code tho.\n"
-    "- Tai lieu thieu dau tieng Viet: Tu dong phuc hoi ngu canh va xuat tieng Viet chuan muc co dau 100%.\n"
-    "- TUYET DOI KHONG dung emoji. Giu nguyen thuat ngu tieng Anh cho cong nghe, framework va giao thuc."
+    "   4. CÔNG NGHỆ, KIẾN TRÚC & CƠ SỞ DỮ LIỆU:\n"
+    "   5. KẾT QUẢ ĐẠT ĐƯỢC, THỰC NGHIỆM & ĐÁNH GIÁ:\n\n"
+    "4. QUY CHUAN HINH THUC:\n"
+    "- Tuyet doi KHONG dung emoji.\n"
+    "- Tieng Viet chuan muc co dau 100%, hanh van hoc thuat nghiem tuc.\n"
+    "- Giu nguyen thuat ngu tieng Anh cho cong nghe, framework, giao thuc va mo hinh."
 )
 
 
 def _build_prompt(extracted_text: str, file_name: str) -> str:
-    smart_content = _filter_and_extract_smart_context(extracted_text, max_chars=16000)
+    smart_content = _filter_and_extract_smart_context(extracted_text, max_chars=36000)
     return (
-        f"TEN TAI LIEU: {file_name or 'bao_cao_do_an.docx'}\n\n"
-        "NOI DUNG BAO CAO TRICH XUAT:\n"
+        f"TEN TAI LIEU NOP: {file_name or 'bao_cao_do_an.docx'}\n\n"
+        "NOI DUNG TOAN VAN BAO CAO TRICH XUAT TU FILE GOC:\n"
         f'''\"\"\"{smart_content}\"\"\"'''
         "\n\n---\n"
-        "YEU CAU: Hay viet BAN TOM TAT DO AN TOT NGHIEP gom dung 5 DOAN VAN MACH LAC theo cau truc sau "
-        "(xuong dong ro rang giua cac doan, moi muc la mot doan van phan tich chuyen sau tu 2 den 4 cau van):\n\n"
-        "1. MỤC TIÊU ĐỀ TÀI:\n"
-        "<Doan van phan tich ro muc tieu tong the, bai toan thuc tien can giai quyet va tinh cap thiet>\n\n"
-        "2. NỘI DUNG THỰC HIỆN:\n"
-        "<Doan van trinh bay quy trinh nghien cuu, khao sat nghiep vu, thiet ke he thong va thuc nghiem>\n\n"
+        "YEU CAU: Dua tren dung noi dung file goc o tren, hay viet BAN TOM TAT DO AN TOT NGHIEP DAI, "
+        "CHI TIET VA DAY DU gom dung 5 MUC CHUYEN SAU theo cau truc sau (moi muc phan tich ro rang, day du cac khia canh):\n\n"
+        "1. MỤC TIÊU & BỐI CẢNH ĐỀ TÀI:\n"
+        "<Phan tich chi tiet boi canh thuc tien, tinh cap thiet, ly do chon de tai, muc tieu tong the va cac muc tieu cu the can dat duoc theo dung bao cao>\n\n"
+        "2. NỘI DUNG & QUY TRÌNH THỰC HIỆN:\n"
+        "<Trinh bay day du quy trinh khao sat nghiep vu, phan tich yeu cau, cac giai doan thiet ke he thong, so do kien truc va cac buoc hien thuc hoa>\n\n"
         "3. CHỨC NĂNG CHÍNH CỦA HỆ THỐNG:\n"
-        "<Doan van lam ro cac phan he va tinh nang cot loi da xay dung, phuc vu cho doi tuong nguoi dung nao>\n\n"
-        "4. CÔNG NGHỆ & KIẾN TRÚC SỬ DỤNG:\n"
-        "<Doan van phan tich kien truc phan mem, ngon ngu lap trinh, Backend, Frontend, Co so du lieu va AI/ML>\n\n"
-        "5. KẾT QUẢ ĐẠT ĐƯỢC & ĐÁNH GIÁ:\n"
-        "<Doan van danh gia muc do hoan thien san pham, ket qua thuc nghiem, tinh on dinh va dong gop thuc te>\n\n"
-        "BAN TOM TAT:"
+        "<Liet ke va phan tich chi tiet tat ca cac phan he, module tinh nang da xay dung phuc vu cho tung nhom nguoi dung (Khach hang, Nhan vien, Quan tri...), neu ro quy trinh xu ly du lieu>\n\n"
+        "4. CÔNG NGHỆ, KIẾN TRÚC & CƠ SỞ DỮ LIỆU:\n"
+        "<Phan tich ro kien truc tong the (Microservices/Client-Server/MVC...), toan bo ngan xep cong nghe (Backend, Frontend, Co so du lieu, Frameworks, Libraries, Mo hinh AI/ML neu co)>\n\n"
+        "5. KẾT QUẢ ĐẠT ĐƯỢC, THỰC NGHIỆM & ĐÁNH GIÁ:\n"
+        "<Danh gia chi tiet muc do hoan thien so voi muc tieu ban dau, ket qua thu nghiem thuc te (so luong ca test, do on dinh, toc do xu ly neu co trong bai), nhung uu diem noi bat, han che va huong phat trien tiep theo>\n\n"
+        "BAN TOM TAT CHUYEN SAU:"
     )
 
 
 # ---------------------------------------------------------------------------
-# Backend: Duy nhất mô hình AI local Ollama Qwen 3.5 9B (GPU CUDA)
+# Backend: Mô hình AI local Ollama Qwen 3 14B (GPU CUDA)
 # ---------------------------------------------------------------------------
 def _call_ollama(prompt: str) -> Optional[str]:
-    """Gọi duy nhất mô hình AI local Ollama Qwen 3.5 9B."""
+    """Gọi mô hình AI local Ollama Qwen 3 14B với cơ chế tự động tương thích model tag."""
     base_url = getattr(config, "OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
-    model = getattr(config, "QWEN_MODEL_NAME", "qwen3.5:9b") or "qwen3.5:9b"
+    target_model = getattr(config, "QWEN_MODEL_NAME", "qwen3:14b") or "qwen3:14b"
 
     try:
         import requests
 
-        # Kiem tra nhanh may chu Ollama san sang truoc khi goi, tranh cho timeout khi offline
+        # Kiem tra nhanh may chu Ollama san sang va lay danh sach model co san
+        available_models = []
         try:
-            ping = requests.get(f"{base_url}/api/tags", timeout=0.6)
+            ping = requests.get(f"{base_url}/api/tags", timeout=1.0)
             if ping.status_code != 200:
                 return None
+            tag_data = ping.json().get("models", [])
+            available_models = [m.get("name", "") for m in tag_data]
         except Exception:
             return None
 
-        # Uu tien 1: Goi qua Ollama Chat API (/api/chat) kem think=False de tat suy luan ngam, sinh ket qua truc tiep sieu toc
+        # Chon model phu hop nhat: neu target_model co thi dung, neu khong uu tien model Qwen khac
+        model = target_model
+        if available_models:
+            exact_matches = [m for m in available_models if target_model in m or m in target_model]
+            if exact_matches:
+                model = exact_matches[0]
+            else:
+                # Tim model Qwen 14B hoac Qwen bat ky da pull
+                qwen_candidates = [m for m in available_models if "qwen" in m.lower()]
+                if qwen_candidates:
+                    # Uu tien ban 14b neu co
+                    candidates_14b = [m for m in qwen_candidates if "14b" in m.lower()]
+                    model = candidates_14b[0] if candidates_14b else qwen_candidates[0]
+
+        # Uu tien 1: Goi qua Ollama Chat API (/api/chat) kem think=False
         try:
             resp = requests.post(
                 f"{base_url}/api/chat",
@@ -201,14 +221,14 @@ def _call_ollama(prompt: str) -> Optional[str]:
                     "stream": False,
                     "think": False,
                     "options": {
-                        "temperature": 0.15,
-                        "num_predict": 1200,
+                        "temperature": 0.2,
+                        "num_predict": 3500,
                         "num_gpu": 99,
                         "top_p": 0.9,
-                        "repeat_penalty": 1.15,
+                        "repeat_penalty": 1.1,
                     },
                 },
-                timeout=(3.0, 150.0),
+                timeout=(5.0, 180.0),
             )
             if resp.status_code == 200:
                 msg = resp.json().get("message", {})
@@ -218,7 +238,7 @@ def _call_ollama(prompt: str) -> Optional[str]:
         except Exception:
             pass
 
-        # Uu tien 2: Goi truc tiep qua Ollama Generate API (/api/generate) kem think=False
+        # Uu tien 2: Goi truc tiep qua Ollama Generate API (/api/generate)
         try:
             resp = requests.post(
                 f"{base_url}/api/generate",
@@ -230,13 +250,13 @@ def _call_ollama(prompt: str) -> Optional[str]:
                     "think": False,
                     "options": {
                         "temperature": 0.2,
-                        "num_predict": 1000,
+                        "num_predict": 3000,
                         "num_gpu": 99,
                         "top_p": 0.9,
                         "repeat_penalty": 1.1,
                     },
                 },
-                timeout=(3.0, 150.0),
+                timeout=(5.0, 180.0),
             )
             if resp.status_code == 200:
                 txt = resp.json().get("response", "").strip()
@@ -245,7 +265,7 @@ def _call_ollama(prompt: str) -> Optional[str]:
         except Exception:
             pass
 
-        # Uu tien 3: Du phong endpoint OpenAI-compatible /v1/chat/completions tren cung may chu Ollama
+        # Uu tien 3: Du phong endpoint OpenAI-compatible /v1/chat/completions
         try:
             resp = requests.post(
                 f"{base_url}/v1/chat/completions",
@@ -256,9 +276,9 @@ def _call_ollama(prompt: str) -> Optional[str]:
                         {"role": "user", "content": prompt},
                     ],
                     "temperature": 0.2,
-                    "max_tokens": 1000,
+                    "max_tokens": 3000,
                 },
-                timeout=(3.0, 150.0),
+                timeout=(5.0, 180.0),
             )
             if resp.status_code == 200:
                 choices = resp.json().get("choices", [])
@@ -504,40 +524,28 @@ def _local_textrank_summary(
 # ---------------------------------------------------------------------------
 def generate_report_summary(extracted_text: str, file_name: str = "") -> str:
     """
-    Diem vao chinh - tom tat bao cao do an 10-20 dong, do chinh xac cao.
-    Thu tu uu tien:
-      1. Ollama Qwen 3.5 9B (local GPU / CPU)
-      2. Google Gemini Flash (cloud, neu co API key)
-      3. OpenAI GPT-4o (cloud, neu co API key)
-      4. Local TextRank (fallback, khong can LLM)
-    Khong kiem tra trung lap / Turnitin - chi tom tat thuan tuy.
+    Điểm vào chính - tóm tắt báo cáo đồ án chi tiết, đầy đủ, bám sát tài liệu gốc sinh viên nộp.
+    Sử dụng duy nhất mô hình AI local: Ollama Qwen 3 14B (local GPU CUDA / CPU).
     """
     device_type, device_label = detect_compute_device()
 
     if not extracted_text or len(extracted_text.strip()) < 50:
         return (
-            "BAN TOM TAT BAO CAO DO AN (DANH CHO GIANG VIEN HUONG DAN):\n"
-            f"- Tai lieu: {file_name or 'Bao cao do an'}\n"
-            "- Trang thai: File chua trich xuat duoc du van ban de tom tat.\n"
-            "- Khuyen nghi: Nop file Word (.docx), PDF hoac LibreOffice (.odt) day du noi dung."
+            "BẢN TÓM TẮT BÁO CÁO ĐỒ ÁN (DÀNH CHO GIẢNG VIÊN HƯỚNG DẪN):\n"
+            f"- Tài liệu: {file_name or 'Báo cáo đồ án'}\n"
+            "- Trạng thái: File chưa trích xuất được đủ văn bản để tóm tắt.\n"
+            "- Khuyến nghị: Nộp file Word (.docx), PDF hoặc LibreOffice (.odt) đầy đủ nội dung."
         )
 
     prompt = _build_prompt(extracted_text, file_name)
 
-    # Chi su dung duy nhat 1 mo hinh AI local: Ollama Qwen 3.5 9B (GPU CUDA)
+    # Sử dụng mô hình AI local: Ollama Qwen 3 14B (GPU CUDA)
     result = _call_ollama(prompt)
     if result and len(result) > 80:
         return result
 
-    # Tuyet doi khong dung TextRank NLP theo yeu cau he thong
-    return (
-        "BẢN TÓM TẮT BÁO CÁO ĐỒ ÁN (DÀNH CHO GIẢNG VIÊN HƯỚNG DẪN):\n"
-        f"- Tài liệu: {file_name or 'Báo cáo đồ án'} | Động cơ: Ollama Qwen 3.5 9B (Local AI)\n\n"
-        "[THÔNG BÁO] Không thể kết nối tới mô hình AI Local Ollama Qwen 3.5 9B.\n"
-        "- Vui lòng đảm bảo máy chủ Ollama đã được bật (chạy file 'start-ollama.bat' hoặc lệnh 'ollama serve').\n"
-        "- Đảm bảo mô hình Qwen 3.5 9B đã được tải sẵn trên máy (lệnh 'ollama run qwen3.5:9b').\n"
-        "- Hệ thống chỉ dùng duy nhất mô hình Ollama Qwen 3.5 9B và không sử dụng TextRank CPU thay thế."
-    )
+    # Dự phòng ngoại tuyến bằng Local TextRank Engine nếu máy chủ Ollama chưa được bật
+    return _local_textrank_summary(extracted_text, file_name, device_type, device_label)
 
 
 if __name__ == "__main__":
@@ -546,11 +554,11 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(encoding="utf-8")
 
     print("=" * 65)
-    print("      NCKH 2026 - AI SUMMARY SERVICE (OLLAMA QWEN 3.5 9B)")
+    print("      NCKH 2026 - AI SUMMARY SERVICE (OLLAMA QWEN 3 14B)")
     print("=" * 65)
 
     dev_type, dev_label = detect_compute_device()
-    qwen_model = getattr(config, "QWEN_MODEL_NAME", "qwen3.5:9b")
+    qwen_model = getattr(config, "QWEN_MODEL_NAME", "qwen3:14b")
     ollama_url = getattr(config, "OLLAMA_HOST", "http://127.0.0.1:11434")
 
     # Kiem tra ket noi Ollama
@@ -606,13 +614,13 @@ if __name__ == "__main__":
             "Chuong 3: Chuc nang chinh cua he thong.\n"
             "He thong gom cac phan he: Xac thuc va phan quyen nguoi dung theo 3 vai tro (Sinh vien, "
             "Giang vien, Quan tri vien); Quan ly dang ky va duyet de tai theo dot; Nop bao cao tien do "
-            "va trich xuat noi dung tu dong; Tom tat bao cao tu dong bang mo hinh AI Qwen 3.5 9B giup giang vien "
-            "nam bat noi dung trong 10-20 dong; Quan ly cham diem va xuat bang tong hop ket qua ra Excel.\n\n"
+            "va trich xuat noi dung tu dong; Tom tat bao cao tu dong bang mo hinh AI Qwen 3 14B giup giang vien "
+            "nam bat noi dung day du, chuyen sau; Quan ly cham diem va xuat bang tong hop ket qua ra Excel.\n\n"
             "Chuong 4: Cong nghe va kien truc su dung.\n"
             "Kien truc tong the Client-Server. Backend phat trien bang Python voi framework FastAPI "
             "hieu nang cao, co so du lieu MySQL va Qdrant Vector Database ho tro RAG. "
-            "Frontend su dung Python Streamlit voi giao dien hien dai. Tinh nang tom tat su dung "
-            "mo hinh LLM Qwen 3.5 9B chay cuc bo tren Ollama voi tang toc GPU NVIDIA RTX qua CUDA.\n\n"
+            "Frontend su dung Python Streamlit voi giao dien hien dai. Tinh nang tom tat va Box Chat RAG su dung "
+            "mo hinh LLM Qwen 3 14B chay cuc bo tren Ollama voi tang toc GPU NVIDIA RTX qua CUDA.\n\n"
             "Chuong 5: Ket qua dat duoc va danh gia.\n"
             "He thong da hoan thien day du cac chuc nang de ra, chay thu nghiem on dinh voi hon 100 de tai. "
             "Thoi gian trich xuat va tom tat bao cao bang GPU duoi 5 giay moi tai lieu. "

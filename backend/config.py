@@ -42,8 +42,8 @@ SECRET_KEY = os.getenv("SECRET_KEY", "tttn-super-secure-secret-key-2026")
 GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "762943846201-2d2ag34l0svm39fugij5e3bl2g979v31.apps.googleusercontent.com")
 ENABLE_CTU_EMAIL_DOMAIN_RESTRICTION = os.getenv("ENABLE_CTU_EMAIL_DOMAIN_RESTRICTION", "false").lower() == "true"
 
-# AI Engine (Duy nhất 1 mô hình AI Local: Ollama Qwen 3.5 9B)
-QWEN_MODEL_NAME = os.getenv("QWEN_MODEL_NAME", "qwen3.5:9b")
+# AI Engine (Duy nhất 1 mô hình AI Local dùng chung cho cả Tóm tắt báo cáo và Box Chat RAG: Ollama Qwen 3 14B)
+QWEN_MODEL_NAME = os.getenv("QWEN_MODEL_NAME", "qwen3:14b")
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434")
 
 # Local topic similarity; independent of the existing report RAG/Turnitin pipeline.

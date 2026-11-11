@@ -4,7 +4,7 @@
 [![FastAPI](https://img.shields.io/badge/Backend-FastAPI%200.115+-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Streamlit](https://img.shields.io/badge/Frontend-Streamlit%201.39+-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
 [![Qdrant](https://img.shields.io/badge/Vector%20DB-Qdrant%20Client-DC2626?logo=qdrant&logoColor=white)](https://qdrant.tech/)
-[![Ollama](https://img.shields.io/badge/AI%20Engine-Qwen%203.5%209B%20(CUDA)-black?logo=ollama&logoColor=white)](https://ollama.com/)
+[![Ollama](https://img.shields.io/badge/AI%20Engine-Qwen%203%2014B%20(CUDA)-black?logo=ollama&logoColor=white)](https://ollama.com/)
 [![Security](https://img.shields.io/badge/Security-Argon2id%20(PHC)-4B5563?logo=gnupg&logoColor=white)](https://www.argon2.com/)
 [![Database](https://img.shields.io/badge/Database-MySQL%20%7C%20Postgres%20%7C%20SQLite-4479A1?logo=mysql&logoColor=white)](https://www.mysql.com/)
 
@@ -16,7 +16,7 @@
 
 Hệ thống cung cấp chu trình học vụ khép kín với **3 phân hệ người dùng độc lập** (Sinh viên, Giảng viên, Quản trị viên), tích hợp sâu các công nghệ **Trí tuệ nhân tạo (AI)** và **Xử lý ngôn ngữ tự nhiên (NLP)** tiên tiến:
 
-- 🤖 **AI Tóm tắt đồ án tự động (AI Report Summary Engine)**: Bóc tách tự động nội dung tệp báo cáo PDF/DOCX/ODT và phân tích thành 5 mục cấu trúc khoa học (*Mục tiêu, Phương pháp, Chức năng chính, Công nghệ, Kết quả*) bằng mô hình ngôn ngữ lớn **Qwen 3.5 9B (CUDA GPU Acceleration)** kết hợp thuật toán đồ thị **TextRank NLP Engine** chạy trên tensor GPU.
+- 🤖 **AI Tóm tắt đồ án & Box Chat RAG tự động**: Bóc tách tự động nội dung tệp báo cáo PDF/DOCX/ODT và phân tích thành 5 mục cấu trúc chuyên sâu (*Mục tiêu, Quy trình, Chức năng chính, Công nghệ, Kết quả*) bằng mô hình ngôn ngữ lớn **Qwen 3 14B (CUDA GPU Acceleration)** kết hợp hệ thống truy xuất **LangChain + Qdrant Vector Database** phân quyền và cách ly bảo mật tuyệt đối.
 - 🔍 **Kiểm tra đề tài tương tự (Topic Similarity Engine)**: Ứng dụng mô hình **Multilingual Sentence Transformer** vector hóa ngữ nghĩa đa chiều (384D) kết hợp xếp hạng khoảng cách **Cosine Similarity** và cơ chế lưu đệm vector (Vector Caching) trong CSDL nhằm ngăn chặn hiện tượng trùng lặp ý tưởng nghiên cứu giữa các sinh viên.
 - 🛡️ **Kiểm tra sao chép văn bản báo cáo (Turnitin Engine)**: Phát hiện sao chép tài liệu, đối chiếu chéo cấp độ câu và token ngữ nghĩa tiếng Việt (chuẩn hóa Unicode NFD, lọc stop words, ánh xạ từ đồng nghĩa IT, Jaccard mở rộng có Domain Bonus).
 - 💬 **Trợ lý hỏi đáp tài liệu đồ án (RAG Chatbot)**: Ứng dụng mô hình **Retrieval-Augmented Generation** kết hợp cơ sở dữ liệu vector **Qdrant (lập chỉ mục HNSW)** và **LangChain** cho phép sinh viên tra cứu ngữ cảnh trực tiếp từ quy chế đào tạo, biểu mẫu và tài liệu đồ án.
@@ -49,7 +49,7 @@ Hệ thống được thiết kế theo kiến trúc phân tầng hiện đại 
                │                               │
 ┌──────────────▼─────────────┐   ┌─────────────▼─────────────────────────┐
 │     AI & NLP SERVICES      │   │          DATA ACCESS LAYER            │
-│  - Qwen 3.5 9B (CUDA)      │   │  - Database Agnostic Engine           │
+│  - Qwen 3 14B (CUDA)        │   │  - Database Agnostic Engine           │
 │  - TextRank (PyTorch CUDA) │   │  - MySQL / MariaDB (PyMySQL)          │
 │  - Sentence-BERT 384D      │   │  - PostgreSQL (psycopg2)              │
 │  - Turnitin Jaccard & NFD  │   │  - SQLite Nhúng (tttn_local.db)       │
@@ -73,7 +73,7 @@ Hệ thống được xây dựng 100% bằng hệ sinh thái ngôn ngữ **Pyth
 | | `python-dotenv` | `>=1.0.1` | Tự động đọc cấu hình môi trường từ file `.env` |
 | **Frontend UI** | `streamlit` | `>=1.39.0` | Nền tảng xây dựng Web App dữ liệu tương tác nhanh, reactive session state, đa phân hệ người dùng |
 | | `st.html` & CSS Tokens | Pure CSS | Hệ thống giao diện hiện đại với CSS Design Tokens (`frontend/styles.py`, `frontend/admin.css`) |
-| **AI & NLP Engine** | `Ollama` | Local Server | Động cơ suy luận cục bộ chạy duy nhất 1 mô hình **Qwen 3.5 9B** tăng tốc qua **NVIDIA CUDA GPU** (100% On-premise, bảo mật tuyệt đối) |
+| **AI & NLP Engine** | `Ollama` | Local Server | Động cơ suy luận cục bộ chạy duy nhất 1 mô hình **Qwen 3 14B** tăng tốc qua **NVIDIA CUDA GPU** (100% On-premise, bảo mật tuyệt đối) |
 | | `PyTorch` (`torch`) | Tensor Core | Tăng tốc ma trận đồ thị TextRank trên GPU NVIDIA RTX (Dự phòng thuật toán ngoại tuyến) |
 | | `numpy` | `>=1.26.0` | Tính toán đại số tuyến tính, chuẩn hóa ma trận phân phối xác suất PageRank |
 | **Vector & Similarity**| `sentence-transformers` | `>=5.1,<6` | Tải và chạy mô hình `paraphrase-multilingual-MiniLM-L12-v2` chuyển đổi văn bản sang vector 384D |
@@ -112,9 +112,13 @@ Sinh viên truy cập và thao tác qua 5 tab chức năng chính:
    - Cho phép sinh viên tự đề xuất ý tưởng nghiên cứu gửi trực tiếp đến Giảng viên mong muốn.
    - Biểu mẫu đề xuất gồm: Tên đề tài, Giảng viên hướng dẫn, Chuyên ngành, Mục tiêu, Mô tả chi tiết và Công nghệ dự kiến.
    - Tích hợp kiểm tra sơ bộ độ trùng lặp ngữ nghĩa với các đề tài cũ trước khi nộp.
-4. **Trợ lý AI (RAG Chatbot)**:
-   - Trò chuyện và hỏi đáp trực tiếp về quy chế thực tập tốt nghiệp, hướng dẫn viết báo cáo, các mốc thời gian và biểu mẫu học vụ.
-   - Ứng dụng kỹ thuật RAG truy xuất ngữ cảnh chính xác từ tài liệu với dẫn chứng cụ thể.
+4. **Trợ lý AI Học thuật (AI Academic Assistant - Qwen 3 14B & Qdrant RAG)**:
+   - Trò chuyện tự nhiên nhiều lượt (Multi-turn conversation), hiểu ngữ cảnh câu hỏi nối tiếp và đại từ thay thế ("cái đó", "phương án hai").
+   - Hỗ trợ toàn diện cả **Đồ án tốt nghiệp / Luận văn** và **Thực tập tốt nghiệp** (điều kiện, liên hệ doanh nghiệp, nhật ký thực tập, cấu trúc báo cáo 5 chương).
+   - Tra cứu dữ liệu cá nhân theo phân quyền máy chủ Zero-Trust: xem đề tài đã đăng ký, giảng viên hướng dẫn, tiến độ báo cáo đã nộp, nhận xét của GVHD và các mốc thời hạn (deadline).
+   - Truy xuất tri thức quy chế từ Qdrant Vector DB kèm trích dẫn văn bản đối chứng minh bạch.
+   - Nút liên kết nội bộ 1-click (**Internal Links**): Nhấp vào đề xuất để chuyển ngay sang trang Nộp báo cáo hoặc Đề xuất đề tài mà không mất phiên làm việc.
+   - Quản lý đa phiên hội thoại: Tạo cuộc trò chuyện mới, đổi tên, xem lại lịch sử và xóa phiên trò chuyện.
 5. **Thông báo**:
    - Nhận thông báo tự động từ Giảng viên hướng dẫn và các thông báo chung từ Quản trị viên/Khoa.
 
@@ -136,16 +140,20 @@ Giảng viên quản trị hoạt động học vụ thông qua 6 tab chuyên bi
    - Xem chi tiết nội dung đề xuất và đưa ra quyết định: Phê duyệt (chuyển thành đề tài chính thức) hoặc Từ chối (kèm lý do phản hồi).
 5. **Đánh giá & Tóm tắt báo cáo thông minh**:
    - Xem danh sách báo cáo tiến độ do sinh viên nộp kèm tệp gốc và nội dung văn bản bóc tách tự động.
-   - **Kích hoạt AI Tóm tắt đồ án**: Chạy mô hình Qwen 3.5 9B GPU (hoặc TextRank ngoại tuyến) để tự động sinh thẻ tóm tắt 5 mục (*Mục tiêu, Phương pháp, Chức năng, Công nghệ, Kết quả*).
+   - **Kích hoạt AI Tóm tắt đồ án & RAG Chat**: Chạy mô hình Qwen 3 14B GPU để tự động sinh thẻ tóm tắt 5 mục (*Mục tiêu, Quy trình, Chức năng, Công nghệ, Kết quả*) và trả lời hỏi đáp thông minh.
    - **Kích hoạt Turnitin Engine**: Quét đối chiếu chéo với toàn bộ kho báo cáo trong hệ thống; hiển thị tỷ lệ trùng lặp (%) và danh sách các câu trùng khớp chi tiết kèm nguồn đối chứng.
    - Nhập điểm tiến độ trực tiếp và ghi chú nhận xét đánh giá sinh viên.
-6. **Xuất bảng điểm Excel**:
+6. **Trợ lý AI Giảng viên (AI Assistant for Supervisors)**:
+   - Tra cứu tức thì danh sách sinh viên do chính Giảng viên hướng dẫn, tình hình nộp bài và các báo cáo chưa chấm.
+   - Hỗ trợ gợi ý nhận xét chuyên môn, phân tích ưu nhược điểm và xây dựng câu hỏi phản biện bảo vệ đồ án.
+   - Quản lý đa phiên hội thoại, hỗ trợ nút điều hướng nhanh đến Bảng điều khiển hoặc Đánh giá báo cáo.
+7. **Xuất bảng điểm Excel**:
    - Kết xuất danh sách sinh viên, đề tài và bảng tổng hợp điểm số ra file bảng tính Excel (`.xlsx`) chuẩn định dạng học vụ chỉ với 1 click.
 
 ---
 
 ### 4.3. Phân hệ Quản trị viên (Admin Portal)
-Quản trị viên quản lý toàn bộ hệ thống thông qua 4 phân khu nghiệp vụ:
+Quản trị viên quản lý toàn bộ hệ thống thông qua 5 phân khu nghiệp vụ:
 1. **Tổng quan đào tạo (Overview & Analytics)**:
    - Thống kê chỉ số quy mô: Tổng người dùng, số lượng Giảng viên, số lượng Sinh viên, tổng số Đề tài tốt nghiệp.
    - Biểu đồ thanh phân bố đề tài theo từng chuyên ngành đào tạo (Horizontal Bar Chart).
@@ -165,6 +173,10 @@ Quản trị viên quản lý toàn bộ hệ thống thông qua 4 phân khu ngh
    - Cấu hình hạn chót nộp báo cáo các đợt/giai đoạn.
    - Giới hạn số lượng sinh viên tối đa cho một đề tài.
    - Bật / Tắt chế độ bảo trì toàn hệ thống (Maintenance Mode).
+5. **Trợ lý AI Quản trị học vụ (Admin AI Assistant)**:
+   - Tra cứu nhanh các chỉ số thống kê tổng thể toàn trường bằng ngôn ngữ tự nhiên.
+   - Rà soát các đề tài chưa phân công giảng viên hoặc chưa có sinh viên đăng ký.
+   - Kiểm tra các mốc thời hạn học vụ và đề xuất điều chỉnh cấu hình.
 
 ---
 
@@ -378,7 +390,7 @@ d:/nckh-2026/
 ├── thuyet_minh_de_tai_nckh_2026.txt # Hồ sơ thuyết minh đề tài NCKH đầy đủ theo mẫu
 │
 ├── start-all.bat                   # 1-click khởi chạy toàn bộ hệ thống (Ollama AI + Backend + Frontend)
-├── setup-ollama.bat                # 1-click tự động cài đặt Ollama qua winget & tải mô hình Qwen 3.5 9B
+├── setup-ollama.bat                # 1-click tự động cài đặt Ollama qua winget & tải mô hình Qwen 3 14B
 ├── start-ollama.bat                # 1-click khởi chạy riêng máy chủ Ollama AI Server (Port 11434)
 ├── start-backend.bat               # 1-click khởi chạy riêng Backend FastAPI (Port 8000)
 ├── start-frontend.bat              # 1-click khởi chạy riêng Frontend Streamlit (Port 8501)
@@ -399,7 +411,7 @@ d:/nckh-2026/
 │   ├── security.py                 # Băm Argon2id, kiểm tra lockout, Google OAuth xác thực
 │   │
 │   ├── services/                   # CÁC DỊCH VỤ XỬ LÝ DỮ LIỆU & AI
-│   │   ├── ai_summary_service.py   # Tóm tắt đồ án: Qwen 3.5 9B (CUDA) + TextRank Engine
+│   │   ├── ai_summary_service.py   # Tóm tắt đồ án & RAG Chat: Qwen 3 14B (CUDA) + TextRank Engine
 │   │   ├── topic_similarity_service.py # Tìm kiếm đề tài tương tự (Cosine Vector Similarity)
 │   │   ├── topic_embedding_service.py  # Trích xuất vector MiniLM-L12-v2 (sentence-transformers)
 │   │   ├── rag_service.py          # Pipeline RAG hỏi đáp tài liệu đồ án với Qdrant Vector
@@ -449,7 +461,7 @@ d:/nckh-2026/
   - **MySQL / MariaDB** (khuyến nghị qua XAMPP, Laragon hoặc MySQL Server độc lập port 3306).
   - **PostgreSQL** (Port 5432).
   - **SQLite** (Mặc định có sẵn trong Python, không cần cài đặt thêm).
-- **GPU (Tùy chọn)**: Card đồ họa NVIDIA với CUDA 11.8+ / 12.0+ nếu muốn chạy cục bộ Ollama Qwen 3.5 9B tốc độ cao.
+- **GPU (Tùy chọn)**: Card đồ họa NVIDIA với CUDA 11.8+ / 12.0+ nếu muốn chạy cục bộ Ollama Qwen 3 14B tốc độ cao.
 
 ---
 
@@ -511,9 +523,9 @@ ENABLE_CTU_EMAIL_DOMAIN_RESTRICTION=false
 # ----------------------------------------------------
 # MÔ HÌNH TRÍ TUỆ NHÂN TẠO (AI LOCAL CONFIG)
 # ----------------------------------------------------
-# Địa chỉ máy chủ Ollama chạy duy nhất mô hình Qwen 3.5 9B cục bộ (GPU CUDA, 100% Local)
+# Địa chỉ máy chủ Ollama chạy duy nhất mô hình Qwen 3 14B cục bộ (GPU CUDA, 100% Local)
 OLLAMA_HOST=http://127.0.0.1:11434
-QWEN_MODEL_NAME=qwen3.5:9b
+QWEN_MODEL_NAME=qwen3:14b
 
 # ----------------------------------------------------
 # CẤU HÌNH KIỂM TRA ĐỀ TÀI TƯƠNG TỰ (TOPIC SIMILARITY)
@@ -542,10 +554,10 @@ Hệ thống cung cấp hai phương thức khởi chạy: tự động bằng s
 ### Cách 1: Khởi chạy Tự động bằng Script 1-Click (Khuyến nghị)
 
 #### Trên hệ điều hành Windows:
-- **Tự động cài đặt Ollama & tải mô hình Qwen 3.5 9B (chỉ cần chạy 1 lần)**:
-  Nhấp đúp chuột vào file [setup-ollama.bat](file:///d:/nckh-2026/setup-ollama.bat) (tự động cài đặt Ollama qua `winget` và tải mô hình `qwen3.5:9b`).
+- **Tự động cài đặt Ollama & tải mô hình Qwen 3 14B (chỉ cần chạy 1 lần)**:
+  Nhấp đúp chuột vào file [setup-ollama.bat](file:///d:/nckh-2026/setup-ollama.bat) (tự động cài đặt Ollama qua `winget` và tải mô hình `qwen3:14b`).
 - **Khởi chạy toàn bộ hệ thống (Ollama AI + Backend + Frontend)**:
-  Nhấp đúp chuột vào file [start-all.bat](file:///d:/nckh-2026/start-all.bat) (tự động phát hiện và khởi động ngầm Ollama Qwen 3.5 9B trên port 11434, Backend FastAPI trên port 8000 và Frontend Streamlit trên port 8501).
+  Nhấp đúp chuột vào file [start-all.bat](file:///d:/nckh-2026/start-all.bat) (tự động phát hiện và khởi động ngầm Ollama Qwen 3 14B trên port 11434, Backend FastAPI trên port 8000 và Frontend Streamlit trên port 8501).
 - **Khởi chạy riêng Máy chủ AI Local (Ollama)**:
   Nhấp đúp chuột vào file [start-ollama.bat](file:///d:/nckh-2026/start-ollama.bat).
 - **Khởi chạy riêng Backend (FastAPI)**:

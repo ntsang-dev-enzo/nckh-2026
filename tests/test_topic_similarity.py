@@ -64,7 +64,7 @@ class TopicSimilarityTests(unittest.TestCase):
                 tasks TEXT, file_content TEXT, similarity_score REAL, student_id TEXT
             );
             CREATE TABLE users (id TEXT, name TEXT, email TEXT, username TEXT, class_id TEXT, role TEXT);
-            CREATE TABLE topic_students (topic_id TEXT, student_id TEXT);
+            CREATE TABLE topic_students (topic_id TEXT, student_id TEXT, status TEXT DEFAULT 'approved');
             CREATE TABLE system_config (max_topics_per_student INTEGER, register_deadline TEXT);
             CREATE TABLE proposals (id TEXT, student_id TEXT, teacher_id TEXT, topic_title TEXT, description TEXT, status TEXT, type TEXT);
             CREATE TABLE notifications (user_id TEXT, title TEXT, message TEXT, type TEXT);

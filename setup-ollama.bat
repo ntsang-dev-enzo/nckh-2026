@@ -1,8 +1,8 @@
 @echo off
 cd /d "%~dp0"
-title Cai dat Ollama va Tai Mo Hinh Qwen 3.5 9B
+title Cai dat Ollama va Tai Mo Hinh Qwen 3 14B
 echo ===================================================
-echo   TU DONG CAI DAT OLLAMA VA MO HINH QWEN 3.5 9B
+echo   TU DONG CAI DAT OLLAMA VA MO HINH QWEN 3 14B
 echo ===================================================
 echo.
 
@@ -44,11 +44,15 @@ start "" "%OLLAMA_CMD%" serve
 timeout /t 3 /nobreak > nul
 
 :pull_model
-echo [*] Dang tai mo hinh Qwen 3.5 9B [dung luong khoang 5.5GB]...
-"%OLLAMA_CMD%" pull qwen3.5:9b
+echo [*] Dang tai mo hinh Qwen 3 14B [qwen3:14b]...
+"%OLLAMA_CMD%" pull qwen3:14b
+if %errorlevel% neq 0 (
+    echo [!] Khong the tai qwen3:14b, dang thu tai ban thay the qwen2.5:14b...
+    "%OLLAMA_CMD%" pull qwen2.5:14b
+)
 
 echo.
 echo ===================================================
-echo   Hoan tat! Mo hinh qwen3.5:9b da san sang su dung!
+echo   Hoan tat! Mo hinh Qwen 14B da san sang su dung!
 echo ===================================================
 pause

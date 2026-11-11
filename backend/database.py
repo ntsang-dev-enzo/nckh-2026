@@ -378,9 +378,10 @@ class DatabaseManager:
                         cur.execute(formatted_query, formatted_params)
                         return [dict(r) for r in cur.fetchall()]
         else:
-            cur = self.sqlite_conn.cursor()
-            cur.execute(formatted_query, formatted_params)
-            return [dict(r) for r in cur.fetchall()]
+            with self._lock:
+                cur = self.sqlite_conn.cursor()
+                cur.execute(formatted_query, formatted_params)
+                return [dict(r) for r in cur.fetchall()]
 
     def fetch_one(self, query: str, params: tuple = ()):
         rows = self.fetch_all(query, params)
@@ -408,10 +409,11 @@ class DatabaseManager:
                     with self.mysql_conn.cursor() as cur:
                         return cur.execute(formatted_query, formatted_params)
         else:
-            cur = self.sqlite_conn.cursor()
-            cur.execute(formatted_query, formatted_params)
-            self.sqlite_conn.commit()
-            return cur.rowcount
+            with self._lock:
+                cur = self.sqlite_conn.cursor()
+                cur.execute(formatted_query, formatted_params)
+                self.sqlite_conn.commit()
+                return cur.rowcount
 
     def execute_returning_id(self, query: str, params: tuple = (), id_column: str = "id"):
         formatted_query, formatted_params = self._format_query(query, params)
@@ -452,13 +454,14 @@ class DatabaseManager:
                         self.sqlite_conn.commit()
                         return cur.lastrowid
         else:
-            if not self.sqlite_conn:
-                self._init_sqlite()
-            cur = self.sqlite_conn.cursor()
-            clean_query = re.sub(r"\s+RETURNING\s+.*$", "", formatted_query, flags=re.IGNORECASE)
-            cur.execute(clean_query, formatted_params)
-            self.sqlite_conn.commit()
-            return cur.lastrowid
+            with self._lock:
+                if not self.sqlite_conn:
+                    self._init_sqlite()
+                cur = self.sqlite_conn.cursor()
+                clean_query = re.sub(r"\s+RETURNING\s+.*$", "", formatted_query, flags=re.IGNORECASE)
+                cur.execute(clean_query, formatted_params)
+                self.sqlite_conn.commit()
+                return cur.lastrowid
 
     def _ensure_mysql_connection(self):
         try:

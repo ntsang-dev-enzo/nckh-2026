@@ -1,6 +1,7 @@
 import html
 import streamlit as st
 from frontend import api_client
+from frontend.academic_chat_component import render_academic_chat_workspace
 from frontend.summary_formatter import render_ai_summary_card
 from frontend.styles import apply_report_review_styles
 from frontend.admin_components import (
@@ -45,6 +46,8 @@ def render_teacher_view(user: dict):
                 _render_proposals(proposals)
             with st.container(key="teacher_page_reports"):
                 _render_reports(reports)
+            with st.container(key="teacher_page_rag_assistant"):
+                _render_teacher_rag_assistant(user, topics, reports)
             with st.container(key="teacher_page_export_excel"):
                 _render_export_excel(teacher_id, user)
 
@@ -700,3 +703,11 @@ def _render_export_excel(teacher_id, user):
             )
         else:
             st.warning("Hiện tại chưa có dữ liệu báo cáo phù hợp để xuất Excel.")
+
+
+# -------------------------------------------------------------
+# SECTION 7: TRỢ LÝ AI (RAG) - PHÂN HỆ GIẢNG VIÊN
+# -------------------------------------------------------------
+def _render_teacher_rag_assistant(user, topics, reports):
+    render_academic_chat_workspace(user, role="teacher")
+
