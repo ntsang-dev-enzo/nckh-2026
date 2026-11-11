@@ -344,7 +344,7 @@ def _render_proposals(proposals):
 # -------------------------------------------------------------
 # SECTION 5: ĐÁNH GIÁ & TÓM TẮT BÁO CÁO (KÈM AI)
 # -------------------------------------------------------------
-def _render_reports(reports):
+def _render_reports(reports, user: dict):
     apply_report_review_styles()
     page_header(
         "Đánh giá & Tóm tắt báo cáo",
@@ -382,49 +382,129 @@ def _render_reports(reports):
     all_types     = sorted(list({r.get("topicType") or "Khóa luận tốt nghiệp" for r in reports}))
 
     with st.container(key="rep_selector_panel"):
-        # ── 2a. Bộ lọc ──────────────────────────────────────────────────────
+        # ── 2a. Bộ lọc (3 trường + sắp xếp) ───────────────────────────────
         with st.container(key="rep_filter_row"):
             st.markdown('<p class="rsp-label">Bộ lọc</p>', unsafe_allow_html=True)
-            fc1, fc2, fc3, fc4 = st.columns([3, 3, 3, 1])
+            fc1, fc2, fc3 = st.columns(3)
             with fc1:
                 filter_sem = st.selectbox(
                     "Học kỳ",
                     options=["Tất cả học kỳ"] + all_semesters,
+                    index=0,
                     key="teacher_rep_filter_sem",
                 )
             with fc2:
                 filter_type = st.selectbox(
                     "Phân loại đồ án",
                     options=["Tất cả phân loại"] + all_types,
+                    index=0,
                     key="teacher_rep_filter_type",
                 )
             with fc3:
                 filter_status = st.selectbox(
-                    "Tình trạng thẩm định",
+                    "Tình trạng chấm",
                     options=["Tất cả tình trạng", "Chờ đánh giá", "Đã chấm điểm"],
+                    index=0,
                     key="teacher_rep_filter_status",
                 )
-            with fc4:
-                # spacer div aligns button baseline with selectbox bottom
-                st.markdown('<div class="rsp-btn-push"></div>', unsafe_allow_html=True)
-                if st.button("Đặt lại", key="rep_filter_reset", use_container_width=True):
-                    for k in ("teacher_rep_filter_sem", "teacher_rep_filter_type", "teacher_rep_filter_status"):
-                        st.session_state.pop(k, None)
-                    st.rerun()
 
-        # ── 3. Áp dụng bộ lọc ───────────────────────────────────────────────
-        active_list = reports
+            fs1, fs2 = st.columns([3, 3])
+            with fs1:
+                order_mode = st.selectbox(
+                    "Thứ tự bài nộp",
+                    options=["Mới nhất trước", "Cũ nhất trước"],
+                    index=0,
+                    key="teacher_rep_order_mode",
+                )
+            with fs2:
+                pass
+
+        # ── 3. Áp dụng bộ lọc cơ sở ───────────────────────────────────────
+        base_list = list(reports)
         if filter_sem != "Tất cả học kỳ":
-            active_list = [r for r in active_list if (r.get("semester") or "Chưa phân kỳ") == filter_sem]
+            base_list = [r for r in base_list if (r.get("semester") or "Chưa phân kỳ") == filter_sem]
         if filter_type != "Tất cả phân loại":
-            active_list = [r for r in active_list if (r.get("topicType") or "Khóa luận tốt nghiệp") == filter_type]
+            base_list = [r for r in base_list if (r.get("topicType") or "Khóa luận tốt nghiệp") == filter_type]
         if filter_status == "Chờ đánh giá":
-            active_list = [r for r in active_list if r.get("grade") is None]
+            base_list = [r for r in base_list if r.get("grade") is None]
         elif filter_status == "Đã chấm điểm":
-            active_list = [r for r in active_list if r.get("grade") is not None]
+            base_list = [r for r in base_list if r.get("grade") is not None]
+
+        if not base_list:
+            st.info("Không có báo cáo nào phù hợp với điều kiện lọc học kỳ/tình trạng.")
+            return
+
+        # ── 2b. Bộ chọn phân cấp: Đề tài → Sinh viên → Báo cáo (Dòng 2) ──
+        st.markdown('<div class="rsp-divider"></div>', unsafe_allow_html=True)
+        st.markdown('<p class="rsp-label">Chọn theo phân cấp: Đề tài → Sinh viên → Bài báo cáo</p>', unsafe_allow_html=True)
+
+        # 1. Danh sách Đề tài
+        topic_map = {}
+        for r in base_list:
+            tid = str(r.get("topicId") or r.get("topic_id") or "other")
+            title = r.get("topicTitle") or r.get("topic_title") or "Đề tài chưa đặt tên"
+            if tid not in topic_map:
+                topic_map[tid] = {"title": title, "count": 0}
+            topic_map[tid]["count"] += 1
+
+        topic_options = ["Tất cả đề tài"] + list(topic_map.keys())
+        def _topic_label(tid):
+            if tid == "Tất cả đề tài":
+                return f"Tất cả đề tài ({len(base_list)} bài nộp)"
+            info = topic_map.get(tid, {})
+            return f"[{tid}] {info.get('title', '')} ({info.get('count', 0)} bài)"
+
+        col_top, col_stu = st.columns([1.2, 1])
+        with col_top:
+            selected_topic_opt = st.selectbox(
+                "1. Chọn Đề tài",
+                options=topic_options,
+                format_func=_topic_label,
+                key="teacher_cascade_topic",
+            )
+
+        # Lọc theo Đề tài
+        if selected_topic_opt == "Tất cả đề tài":
+            topic_filtered_list = base_list
+        else:
+            topic_filtered_list = [r for r in base_list if str(r.get("topicId") or r.get("topic_id")) == selected_topic_opt]
+
+        # 2. Danh sách Sinh viên trong đề tài
+        student_map = {}
+        for r in topic_filtered_list:
+            sid = str(r.get("studentId") or r.get("student_id") or "unknown")
+            sname = r.get("studentName") or r.get("student_name") or "Sinh viên"
+            if sid not in student_map:
+                student_map[sid] = {"name": sname, "count": 0}
+            student_map[sid]["count"] += 1
+
+        student_options = ["Tất cả sinh viên"] + list(student_map.keys())
+        def _student_label(sid):
+            if sid == "Tất cả sinh viên":
+                return f"Tất cả sinh viên ({len(student_map)} bạn)"
+            sinfo = student_map.get(sid, {})
+            return f"{sinfo.get('name')} ({sid}) — {sinfo.get('count')} bài nộp"
+
+        with col_stu:
+            selected_student_opt = st.selectbox(
+                "2. Chọn Sinh viên",
+                options=student_options,
+                format_func=_student_label,
+                key="teacher_cascade_student",
+            )
+
+        # Lọc theo Sinh viên
+        if selected_student_opt == "Tất cả sinh viên":
+            active_list = topic_filtered_list
+        else:
+            active_list = [r for r in topic_filtered_list if str(r.get("studentId") or r.get("student_id")) == selected_student_opt]
+
+        # Sắp xếp danh sách bài nộp theo trạng thái được chọn (Mới nhất / Cũ nhất)
+        is_reverse = (order_mode == "Mới nhất trước")
+        active_list.sort(key=lambda r: str(r.get("createdAt") or r.get("created_at") or r.get("id")), reverse=is_reverse)
 
         if not active_list:
-            st.info("Không có báo cáo nào phù hợp với điều kiện lọc đã chọn.")
+            st.info("Không tìm thấy báo cáo nào của sinh viên này.")
             return
 
         # ── 4. Session state cho bài được chọn ──────────────────────────────
@@ -445,35 +525,70 @@ def _render_reports(reports):
         report_dict  = {r["id"]: r for r in active_list}
         current_index = active_ids.index(current_selected_id)
 
-        def _format_option(rid):
+        def _format_report_option(rid):
             item = report_dict.get(rid)
             if not item:
-                return f"Báo cáo #{rid}"
-            g_val = item.get("grade")
-            stat  = f"✓ {g_val}/10" if g_val is not None else "Chờ chấm"
-            return (
-                f"[{stat}]  "
-                f"{item.get('studentName','Sinh viên')} ({item.get('studentId','')}) "
-                f"— {item.get('topicTitle','')}  ·  {item.get('topicType') or 'Đồ án'}"
-            )
+                return f"#{rid}"
 
-        # ── 2b. Chọn báo cáo (sát bộ lọc, phân tách bằng đường kẻ mảnh) ────
+            g_val = item.get("grade")
+            stat_label = f"Đã chấm {g_val}đ" if g_val is not None else "Chờ chấm"
+
+            f_name = item.get("fileName") or item.get("file_name") or "Báo cáo"
+            f_lower = f_name.lower()
+            if f_lower.endswith(".pdf"):
+                file_type_label = "PDF"
+            elif f_lower.endswith((".docx", ".doc")):
+                file_type_label = "Word"
+            else:
+                file_type_label = "ODT"
+
+            # Hiển thị đầy đủ: HH:MM DD/MM/YYYY
+            raw_time = str(item.get("createdAt") or item.get("created_at") or "")
+            time_display = ""
+            if len(raw_time) >= 16:
+                parts = raw_time.replace("T", " ").split(" ")
+                date_part = parts[0]
+                time_part = parts[1][:5]
+                d_tokens = date_part.split("-")
+                if len(d_tokens) == 3:
+                    time_display = f"{time_part}  {d_tokens[2]}/{d_tokens[1]}/{d_tokens[0]}"
+                else:
+                    time_display = f"{time_part} {date_part}"
+            elif raw_time:
+                time_display = raw_time[:10]
+
+            st_name = item.get("studentName") or item.get("student_name") or "Sinh viên"
+            st_id   = item.get("studentId")   or item.get("student_id")   or ""
+
+            # Rank trong active_list (theo thứ tự hiện tại — đã sort)
+            try:
+                rank = active_ids.index(rid) + 1
+            except ValueError:
+                rank = "?"
+
+            if selected_student_opt != "Tất cả sinh viên":
+                # Đã chọn 1 SV → hiển thị gọn, ưu tiên: STT · Loại file: tên file · giờ · trạng thái
+                return f"Bài {rank}  [{stat_label}]  {file_type_label}: {f_name}  —  {time_display}"
+            else:
+                return f"Bài {rank}  [{stat_label}]  {st_name} ({st_id})  —  {file_type_label}: {f_name}  —  {time_display}"
+
+        # ── 2c. Chọn bài báo cáo cụ thể (Dòng 3) ───────────────────────────
         st.markdown('<div class="rsp-divider"></div>', unsafe_allow_html=True)
         st.markdown(
             f'<div class="rsp-nav-header">'
-            f'<span class="rsp-nav-label">Báo cáo cần thẩm định</span>'
-            f'<span class="rsp-nav-count">{len(active_ids)} báo cáo</span>'
+            f'<span class="rsp-nav-label">3. Chọn Bài báo cáo cần thẩm định</span>'
+            f'<span class="rsp-nav-badge">Bài {current_index + 1} / {len(active_ids)}</span>'
             f'</div>',
             unsafe_allow_html=True,
         )
         with st.container(key="rep_nav_row"):
-            nc1, nc2, nc3 = st.columns([7, 1, 1])
+            nc1, nc2, nc3 = st.columns([7.2, 1.4, 1.4])
             with nc1:
                 selected_rid = st.selectbox(
-                    "Chọn báo cáo",
+                    "Chọn báo cáo cụ thể",
                     options=active_ids,
                     index=current_index,
-                    format_func=_format_option,
+                    format_func=_format_report_option,
                     key="teacher_selected_report_selectbox",
                     label_visibility="collapsed",
                 )
@@ -482,7 +597,7 @@ def _render_reports(reports):
                     current_selected_id = selected_rid
             with nc2:
                 if st.button(
-                    "◀ Trước",
+                    "◀ Bài trước",
                     key="rep_btn_prev",
                     use_container_width=True,
                     disabled=(current_index == 0),
@@ -491,18 +606,131 @@ def _render_reports(reports):
                     st.rerun()
             with nc3:
                 if st.button(
-                    "Sau ▶",
+                    "Bài sau ▶",
                     key="rep_btn_next",
                     use_container_width=True,
                     disabled=(current_index == len(active_ids) - 1),
                 ):
                     st.session_state["_selected_report_id"] = active_ids[current_index + 1]
                     st.rerun()
-            # position counter sits below the row as a caption — avoids column-width fights
+
+    # ── 4b. Khu vực Giảng viên tự upload file để AI tóm tắt ─────────────────
+    with st.container(key="rep_teacher_upload"):
+        with st.expander(
+            "📂 Tải file lên để AI phân tích & tóm tắt (DOCX / PDF / ODT)",
+            expanded=st.session_state.get("_teacher_upload_expanded", False),
+            icon=":material/upload_file:",
+        ):
             st.markdown(
-                f'<p class="rsp-position">Bài {current_index + 1} / {len(active_ids)}</p>',
+                '<p class="rtu-desc">'
+                "Thầy/Cô có thể tải lên bất kỳ báo cáo nào (không nhất thiết từ sinh viên đã đăng ký) "
+                "để AI đọc, trích xuất và sinh bản tóm tắt 5 mục. "
+                "Tệp sẽ được lưu riêng và không ảnh hưởng đến danh sách bài nộp của sinh viên."
+                "</p>",
                 unsafe_allow_html=True,
             )
+
+            u_col1, u_col2 = st.columns([3, 1.6])
+            with u_col1:
+                uploaded_file = st.file_uploader(
+                    "Chọn tệp báo cáo",
+                    type=["docx", "doc", "pdf", "odt"],
+                    key="teacher_self_upload_file",
+                    label_visibility="collapsed",
+                    help="Hỗ trợ: Word (.docx, .doc), PDF (.pdf), OpenDocument (.odt) — tối đa 50 MB",
+                )
+            with u_col2:
+                note_input = st.text_input(
+                    "Ghi chú (tuỳ chọn)",
+                    placeholder="VD: Báo cáo giữa kỳ nhóm 3...",
+                    key="teacher_self_upload_note",
+                    label_visibility="visible",
+                )
+
+            btn_col, status_col = st.columns([1, 3])
+            with btn_col:
+                do_upload = st.button(
+                    "Phân tích ngay",
+                    key="teacher_self_upload_btn",
+                    icon=":material/auto_awesome:",
+                    type="primary",
+                    use_container_width=True,
+                    disabled=(uploaded_file is None),
+                )
+            with status_col:
+                if uploaded_file is None:
+                    st.markdown(
+                        '<p class="rtu-hint">← Chọn tệp để bật nút phân tích</p>',
+                        unsafe_allow_html=True,
+                    )
+
+            if do_upload and uploaded_file is not None:
+                import base64
+                raw_bytes = uploaded_file.read()
+                b64_content = base64.b64encode(raw_bytes).decode("utf-8")
+
+                # Xác định MIME type từ tên file
+                f_lower = uploaded_file.name.lower()
+                if f_lower.endswith(".pdf"):
+                    mime = "application/pdf"
+                elif f_lower.endswith(".odt"):
+                    mime = "application/vnd.oasis.opendocument.text"
+                else:
+                    mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+                with st.spinner(
+                    f"AI đang đọc và phân tích **{uploaded_file.name}** — "
+                    "quá trình này mất khoảng 30–90 giây tuỳ độ dài tài liệu..."
+                ):
+                    ok, result = api_client.teacher_upload_for_summary(
+                        teacher_id=str(user["id"]),
+                        file_name=uploaded_file.name,
+                        file_type=mime,
+                        file_content_base64=b64_content,
+                        note=note_input or "",
+                        sync=True,   # chờ AI trả kết quả ngay trong session này
+                    )
+
+                if ok:
+                    summary_text = result.get("summary", "").strip()
+                    report_id    = result.get("reportId")
+                    st.session_state["_teacher_upload_expanded"] = True
+                    st.session_state[f"_teacher_upload_result_{report_id}"] = {
+                        "file_name": uploaded_file.name,
+                        "summary": summary_text,
+                        "report_id": report_id,
+                    }
+                    st.rerun()
+                else:
+                    st.error(f"Lỗi khi tải lên: {result}")
+
+            # Hiển thị kết quả tóm tắt nếu vừa upload xong
+            upload_result_key = next(
+                (k for k in st.session_state if k.startswith("_teacher_upload_result_")),
+                None,
+            )
+            if upload_result_key:
+                res_data = st.session_state[upload_result_key]
+                st.success(f"Đã phân tích xong: **{res_data['file_name']}**")
+                if res_data.get("summary"):
+                    render_ai_summary_card(
+                        raw_summary=res_data["summary"],
+                        file_name=res_data["file_name"],
+                        report_id=res_data.get("report_id"),
+                    )
+                else:
+                    st.info(
+                        "AI chưa sinh được tóm tắt cho tệp này (có thể tệp trống hoặc bị mã hoá). "
+                        "Thử tệp khác hoặc dùng file Word chứa văn bản thực."
+                    )
+                if st.button(
+                    "Xoá kết quả",
+                    key="clear_teacher_upload_result",
+                    icon=":material/close:",
+                ):
+                    st.session_state.pop(upload_result_key, None)
+                    st.session_state["_teacher_upload_expanded"] = False
+                    st.rerun()
 
     # ── 5. Chi tiết báo cáo ───────────────────────────────────────────────────
     rep = report_dict[current_selected_id]

@@ -803,49 +803,50 @@ def apply_custom_styles():
         /* -------------------------------------------------------------
            17. Persistent Workspace Rail & Layout (Teacher & Student)
            ------------------------------------------------------------- */
-        [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace)) {
+        [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace, .st-key-admin_workspace)) {
             background: radial-gradient(circle at 15% 15%, #f1f5f9 0%, #f8fafc 45%, #f1f5f9 100%) fixed !important;
             color: #0f172a;
         }
 
-        [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace)) [data-testid="stMainBlockContainer"] {
+        [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace, .st-key-admin_workspace)) [data-testid="stMainBlockContainer"] {
             max-width: 1440px;
             padding: 40px 32px 32px;
         }
 
-        [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace)) [data-testid="stHeader"] {
+        [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace, .st-key-admin_workspace)) [data-testid="stHeader"] {
             height: 40px;
             background: transparent;
         }
 
-        [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace)) [data-testid="stSidebar"] {
+        [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace, .st-key-admin_workspace)) [data-testid="stSidebar"] {
             display: none !important;
         }
 
-        [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace)) [data-testid="stSidebarCollapsedControl"] {
+        [data-testid="stAppViewContainer"]:has(:is(.st-key-teacher_workspace, .st-key-student_workspace, .st-key-admin_workspace)) [data-testid="stSidebarCollapsedControl"] {
             display: none !important;
         }
 
-        :is(.st-key-teacher_workspace, .st-key-student_workspace) [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] :is(.st-key-teacher_sidebar, .st-key-student_sidebar)) {
+        :is(.st-key-teacher_workspace, .st-key-student_workspace, .st-key-admin_workspace) [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] :is(.st-key-teacher_sidebar, .st-key-student_sidebar, .st-key-admin_sidebar)) {
             align-items: flex-start;
-            flex-wrap: nowrap;
+            flex-wrap: nowrap !important;
             gap: 24px;
         }
 
-        :is(.st-key-teacher_workspace, .st-key-student_workspace) [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] :is(.st-key-teacher_sidebar, .st-key-student_sidebar)) > [data-testid="stColumn"]:has(:is(.st-key-teacher_sidebar, .st-key-student_sidebar)) {
-            flex: 0 0 232px;
-            width: 232px;
-            min-width: 232px;
+        :is(.st-key-teacher_workspace, .st-key-student_workspace, .st-key-admin_workspace) [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] :is(.st-key-teacher_sidebar, .st-key-student_sidebar, .st-key-admin_sidebar)) > [data-testid="stColumn"]:has(:is(.st-key-teacher_sidebar, .st-key-student_sidebar, .st-key-admin_sidebar)) {
+            flex: 0 0 240px !important;
+            width: 240px !important;
+            min-width: 240px !important;
+            max-width: 240px !important;
             position: sticky;
             top: 40px;
         }
 
-        :is(.st-key-teacher_workspace, .st-key-student_workspace) [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] :is(.st-key-teacher_sidebar, .st-key-student_sidebar)) > [data-testid="stColumn"]:not(:has(:is(.st-key-teacher_sidebar, .st-key-student_sidebar))) {
-            flex: 1 1 0%;
-            min-width: 0;
+        :is(.st-key-teacher_workspace, .st-key-student_workspace, .st-key-admin_workspace) [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] :is(.st-key-teacher_sidebar, .st-key-student_sidebar, .st-key-admin_sidebar)) > [data-testid="stColumn"]:not(:has(:is(.st-key-teacher_sidebar, .st-key-student_sidebar, .st-key-admin_sidebar))) {
+            flex: 1 1 0% !important;
+            min-width: 0 !important;
         }
 
-        :is(.st-key-teacher_sidebar, .st-key-student_sidebar) {
+        :is(.st-key-teacher_sidebar, .st-key-student_sidebar, .st-key-admin_sidebar) {
             background: #ffffff;
             border: 1px solid rgba(226, 232, 240, 0.9);
             border-radius: 16px;
@@ -853,15 +854,15 @@ def apply_custom_styles():
             box-shadow: 0 4px 24px -4px rgba(15, 23, 42, 0.06);
         }
 
-        :is(.st-key-teacher_navigation, .st-key-student_navigation) {
+        :is(.st-key-teacher_navigation, .st-key-student_navigation, .st-key-admin_navigation) {
             padding: 16px 0 8px;
         }
 
-        :is(.st-key-teacher_navigation, .st-key-student_navigation) [data-testid="stVerticalBlock"] {
+        :is(.st-key-teacher_navigation, .st-key-student_navigation, .st-key-admin_navigation) [data-testid="stVerticalBlock"] {
             gap: 8px;
         }
 
-        :is(.st-key-teacher_navigation, .st-key-student_navigation) button {
+        :is(.st-key-teacher_navigation, .st-key-student_navigation, .st-key-admin_navigation) button {
             width: 100%;
             min-height: 44px;
             justify-content: flex-start;
@@ -872,34 +873,34 @@ def apply_custom_styles():
             transition: all 0.16s ease !important;
         }
 
-        :is(.st-key-teacher_navigation, .st-key-student_navigation) button p {
+        :is(.st-key-teacher_navigation, .st-key-student_navigation, .st-key-admin_navigation) button p {
             font-size: 13px !important;
             line-height: 1.4 !important;
             white-space: normal !important;
         }
 
-        :is(.st-key-teacher_navigation, .st-key-student_navigation) button[kind="secondary"] {
+        :is(.st-key-teacher_navigation, .st-key-student_navigation, .st-key-admin_navigation) button[kind="secondary"] {
             border: 1px solid transparent !important;
             background: transparent !important;
             color: #475569 !important;
         }
 
-        :is(.st-key-teacher_navigation, .st-key-student_navigation) button[kind="secondary"]:hover {
+        :is(.st-key-teacher_navigation, .st-key-student_navigation, .st-key-admin_navigation) button[kind="secondary"]:hover {
             border-color: #e2e8f0 !important;
             background: #f8fafc !important;
             color: #1e3a8a !important;
             transform: translateX(2px);
         }
 
-        :is(.st-key-teacher_navigation, .st-key-student_navigation) button[kind="primary"],
-        :is(.st-key-teacher_navigation, .st-key-student_navigation) button[kind="primary"]:hover {
+        :is(.st-key-teacher_navigation, .st-key-student_navigation, .st-key-admin_navigation) button[kind="primary"],
+        :is(.st-key-teacher_navigation, .st-key-student_navigation, .st-key-admin_navigation) button[kind="primary"]:hover {
             border: 1px solid #bfdbfe !important;
             background: #eff6ff !important;
             color: #1d4ed8 !important;
             box-shadow: inset 3.5px 0 0 #2563eb !important;
         }
 
-        :is(.st-key-teacher_navigation, .st-key-student_navigation) button[kind="primary"] p {
+        :is(.st-key-teacher_navigation, .st-key-student_navigation, .st-key-admin_navigation) button[kind="primary"] p {
             font-weight: 650 !important;
             color: #1d4ed8 !important;
         }
@@ -1187,6 +1188,12 @@ def apply_report_review_styles():
             color: var(--rp-text) !important;
         }
 
+        /* Second row inside filter: tighten top gap so it sits close to row 1 */
+        .st-key-rep_filter_row [data-testid="stVerticalBlock"]
+            > [data-testid="stHorizontalBlock"]:nth-child(3) {
+            margin-top: -0.1rem !important;
+        }
+
         /* ── Divider between filter and nav ── */
         .st-key-rep_selector_panel .rsp-divider {
             height: 1px;
@@ -1197,18 +1204,28 @@ def apply_report_review_styles():
         /* ── Nav header row (pure HTML): label + count ── */
         .st-key-rep_selector_panel .rsp-nav-header {
             display: flex;
-            align-items: baseline;
+            align-items: center;
+            justify-content: space-between;
             gap: 0.55rem;
-            margin-bottom: 0.35rem;
+            margin-bottom: 0.45rem;
         }
         .st-key-rep_selector_panel .rsp-nav-label {
-            font-size: 0.82rem;
-            font-weight: 650;
+            font-size: 0.84rem;
+            font-weight: 700;
             color: var(--rp-text);
         }
         .st-key-rep_selector_panel .rsp-nav-count {
             font-size: 0.75rem;
             color: var(--rp-muted);
+        }
+        .st-key-rep_selector_panel .rsp-nav-badge {
+            font-size: 0.75rem;
+            font-weight: 650;
+            color: #1d4ed8;
+            background: #eff6ff;
+            border: 1px solid #dbeafe;
+            padding: 2px 8px;
+            border-radius: 9999px;
         }
 
         /* ── Nav row: strip inner border ── */
@@ -1221,9 +1238,13 @@ def apply_report_review_styles():
 
         /* Selectbox inside nav row */
         .st-key-rep_nav_row [data-baseweb="select"] > div {
-            background: var(--rp-bg) !important;
-            border-color: #d1d5db !important;
-            border-radius: 7px !important;
+            background: #ffffff !important;
+            border-color: #cbd5e1 !important;
+            border-radius: 8px !important;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+            font-size: 0.90rem !important;
+            font-weight: 550 !important;
+            color: #0f172a !important;
         }
         .st-key-rep_nav_row [data-baseweb="select"]:focus-within > div {
             background: var(--rp-surface) !important;
@@ -1231,31 +1252,43 @@ def apply_report_review_styles():
             box-shadow: 0 0 0 3px rgba(37,99,235,0.11) !important;
         }
 
+        /* Tùy chỉnh danh sách dropdown mở ra */
+        [data-baseweb="popover"] [role="listbox"] {
+            font-size: 0.88rem !important;
+            font-family: inherit !important;
+        }
+        [data-baseweb="popover"] [role="option"] {
+            padding: 9px 14px !important;
+            border-bottom: 1px solid #f1f5f9 !important;
+            font-weight: 500 !important;
+            line-height: 1.5 !important;
+        }
+        [data-baseweb="popover"] [role="option"][aria-selected="true"] {
+            background-color: #eff6ff !important;
+            color: #1d4ed8 !important;
+            font-weight: 650 !important;
+        }
+
         /* Prev / Next buttons */
         .st-key-rep_nav_row button[kind="secondary"] {
-            border: 1px solid var(--rp-border) !important;
-            background: var(--rp-surface) !important;
-            color: #374151 !important;
+            border: 1px solid #cbd5e1 !important;
+            background: #ffffff !important;
+            color: #1e293b !important;
             font-size: 0.84rem !important;
             font-weight: 600 !important;
-            padding: 0.42rem 0.5rem !important;
-            border-radius: 7px !important;
-            box-shadow: none !important;
+            padding: 0.42rem 0.6rem !important;
+            border-radius: 8px !important;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+            transition: all 0.15s ease !important;
         }
         .st-key-rep_nav_row button[kind="secondary"]:hover:not(:disabled) {
             border-color: #94a3b8 !important;
-            background: var(--rp-bg) !important;
+            background: #f8fafc !important;
+            color: #0f172a !important;
+            transform: translateY(-1px);
         }
         .st-key-rep_nav_row button:disabled {
             opacity: 0.35 !important;
-        }
-
-        /* Position counter */
-        .st-key-rep_selector_panel .rsp-position {
-            font-size: 0.75rem;
-            color: var(--rp-muted);
-            margin: 0.2rem 0 0;
-            text-align: right;
         }
 
         /* ================================================================== */
@@ -1346,6 +1379,79 @@ def apply_report_review_styles():
            inside the teacher page section */
         .st-key-teacher_page_reports > [data-testid="stVerticalBlock"] {
             gap: 0.75rem !important;
+        }
+
+        /* ================================================================== */
+        /*  5. Teacher self-upload panel                                      */
+        /* ================================================================== */
+        /* Container itself — no extra wrapper border */
+        .st-key-rep_teacher_upload > [data-testid="stVerticalBlockBorderWrapper"] > div {
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+            background: transparent !important;
+        }
+
+        /* Expander shell: dashed when collapsed, solid blue when open */
+        .st-key-rep_teacher_upload [data-testid="stExpander"] > details {
+            background: var(--rp-surface) !important;
+            border: 1.5px dashed #cbd5e1 !important;
+            border-radius: 10px !important;
+            box-shadow: none !important;
+        }
+        .st-key-rep_teacher_upload [data-testid="stExpander"] > details[open] {
+            border-color: var(--rp-blue) !important;
+            border-style: solid !important;
+        }
+
+        /* Collapsed title row */
+        .st-key-rep_teacher_upload [data-testid="stExpander"] summary {
+            font-size: 0.88rem !important;
+            font-weight: 600 !important;
+            color: var(--rp-text) !important;
+            padding: 0.65rem 1rem !important;
+        }
+
+        /* Description text */
+        .st-key-rep_teacher_upload .rtu-desc {
+            font-size: 0.82rem;
+            color: var(--rp-muted);
+            margin: 0 0 0.75rem;
+            line-height: 1.55;
+        }
+
+        /* Hint text beside disabled button */
+        .st-key-rep_teacher_upload .rtu-hint {
+            font-size: 0.80rem;
+            color: #94a3b8;
+            margin: 0;
+            line-height: 2.4;
+        }
+
+        /* File uploader — compact drop zone */
+        .st-key-rep_teacher_upload [data-testid="stFileUploader"] {
+            padding: 0 !important;
+        }
+        .st-key-rep_teacher_upload [data-testid="stFileUploader"] section {
+            padding: 0.65rem 1rem !important;
+            border: 1px dashed #cbd5e1 !important;
+            border-radius: 7px !important;
+            background: var(--rp-bg) !important;
+            min-height: unset !important;
+        }
+        .st-key-rep_teacher_upload [data-testid="stFileUploader"] section:hover {
+            border-color: var(--rp-blue) !important;
+            background: var(--rp-blue-bg) !important;
+        }
+        .st-key-rep_teacher_upload [data-testid="stFileUploaderDropzoneInstructions"] {
+            font-size: 0.82rem !important;
+        }
+
+        /* Labels inside upload panel */
+        .st-key-rep_teacher_upload [data-testid="stWidgetLabel"] p {
+            font-size: 0.79rem !important;
+            font-weight: 600 !important;
+            color: #475569 !important;
         }
         </style>
     """, unsafe_allow_html=True)

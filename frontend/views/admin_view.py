@@ -21,9 +21,10 @@ def render_admin_view(user: dict):
     classes = api_client.get_classes()
     cfg = api_client.get_system_config() or {}
     if "_pending_admin_tab" in st.session_state:
-        st.session_state["admin_tabs"] = st.session_state.pop("_pending_admin_tab")
-    elif "admin_tabs" not in st.session_state or st.session_state["admin_tabs"] not in SECTIONS:
-        st.session_state["admin_tabs"] = SECTIONS[0]
+        st.session_state["admin_section"] = st.session_state.pop("_pending_admin_tab")
+    elif "admin_section" not in st.session_state or st.session_state["admin_section"] not in SECTIONS:
+        st.session_state["admin_section"] = SECTIONS[0]
+    st.session_state["admin_tabs"] = st.session_state["admin_section"]
     with st.container(key="admin_workspace"):
 
         navigation_column, content_column = st.columns([1, 4], gap="large")

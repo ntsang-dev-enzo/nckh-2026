@@ -444,8 +444,6 @@ def _render_propose_topic(student_id):
 # -------------------------------------------------------------
 def _render_rag_assistant(user: dict, current_registered_topic: dict = None):
     render_academic_chat_workspace(user, role="student")
-
-
 # -------------------------------------------------------------
 # SECTION 5: THÔNG BÁO
 # -------------------------------------------------------------

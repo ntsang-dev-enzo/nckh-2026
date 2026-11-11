@@ -199,6 +199,37 @@ def download_report_bytes(report_id: int) -> bytes:
     except:
         return b""
 
+def teacher_upload_for_summary(
+    teacher_id: str,
+    file_name: str,
+    file_type: str,
+    file_content_base64: str,
+    note: str = "",
+    sync: bool = False,
+):
+    """
+    Giảng viên tự tải file (.docx / .pdf / .odt) lên để AI phân tích độc lập.
+    Trả về (ok, data) — data chứa reportId và summary nếu sync=True.
+    """
+    url = f"{BASE_URL}/api/reports/teacher-upload"
+    payload = {
+        "teacherId": teacher_id,
+        "fileName": file_name,
+        "fileType": file_type,
+        "fileContent": file_content_base64,
+        "noteToSelf": note,
+    }
+    try:
+        res = requests.post(
+            url,
+            json=payload,
+            params={"sync": "true" if sync else "false"},
+            timeout=300,  # AI tóm tắt có thể mất 1–3 phút với Qwen
+        )
+        return handle_response(res)
+    except Exception as e:
+        return False, str(e)
+
 def summarize_report(report_id: int):
     """Triggers AI to regenerate the 10-20 line executive summary for a report."""
     url = f"{BASE_URL}/api/reports/{report_id}/summarize"
