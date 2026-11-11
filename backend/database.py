@@ -94,7 +94,7 @@ class DatabaseManager:
             print(f"[Database] Successfully connected to MySQL at {config.MYSQL_HOST}:{config.MYSQL_PORT}/{config.MYSQL_DATABASE}!")
             try:
                 with self.mysql_conn.cursor() as cur:
-                    cur.execute("SET SESSION max_allowed_packet = 67108864;")
+                    cur.execute("SET GLOBAL max_allowed_packet = 67108864;")
             except Exception:
                 pass
             self._ensure_mysql_tables()

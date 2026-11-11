@@ -45,7 +45,7 @@ def render_teacher_view(user: dict):
             with st.container(key="teacher_page_proposals"):
                 _render_proposals(proposals)
             with st.container(key="teacher_page_reports"):
-                _render_reports(reports)
+                _render_reports(reports, user)
             with st.container(key="teacher_page_rag_assistant"):
                 _render_teacher_rag_assistant(user, topics, reports)
             with st.container(key="teacher_page_export_excel"):
@@ -344,7 +344,9 @@ def _render_proposals(proposals):
 # -------------------------------------------------------------
 # SECTION 5: ĐÁNH GIÁ & TÓM TẮT BÁO CÁO (KÈM AI)
 # -------------------------------------------------------------
-def _render_reports(reports, user: dict):
+def _render_reports(reports, user: dict = None):
+    if user is None:
+        user = st.session_state.get("user") or {}
     apply_report_review_styles()
     page_header(
         "Đánh giá & Tóm tắt báo cáo",
@@ -683,7 +685,7 @@ def _render_reports(reports, user: dict):
                     "quá trình này mất khoảng 30–90 giây tuỳ độ dài tài liệu..."
                 ):
                     ok, result = api_client.teacher_upload_for_summary(
-                        teacher_id=str(user["id"]),
+                        teacher_id=str(user.get("id", "")),
                         file_name=uploaded_file.name,
                         file_type=mime,
                         file_content_base64=b64_content,
